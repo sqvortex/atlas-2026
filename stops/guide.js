@@ -1,7 +1,7 @@
 /* Ниточка-проводник: та же красная нить из конверта (stops/intro.js), её ведёт общая игла (stops/thread.js).
-   Лист с конвертом улетает вверх, а игла выходит из узелка нитки и ведёт её вниз по левому полю к «Начать путь».
-   Там игла спокойно лежит и показывает на кнопку. Нажатие: игла протыкает кнопку насквозь (под ней нить не видна),
-   выходит справа, дугой уходит вправо и вверх и впивается в Нижний Новгород. Нить протягивается в прокол,
+   Лист с конвертом улетает вверх, а игла выходит из узелка нитки и ведёт её по полю у ближнего края экрана к «Начать путь»
+   (в обход текста и шкалы). Там игла спокойно лежит сбоку и показывает на кнопку. Нажатие: игла протыкает кнопку и уходит
+   в бумагу, нить с узелком утягивается в прокол, а в Нижнем Новгороде расходится круг: игла вышла там под бумагой,
    дальше её ведёт игла карты (app.js делает зум в Нижний). Без дрожания и без свайпа.
    Включается только после конверта (intro.js зовёт GUIDE.adopt()); app.js перед полётом ждёт GUIDE.sew(). */
 (() => {
@@ -10,35 +10,40 @@
   let resolveSew = null; const sewDone = new Promise((r) => { resolveSew = r; });
   const T = () => window.THREAD;
   const btn = () => document.getElementById('btnStart');
-  // остриё у левого края кнопки, игла смотрит на неё
-  const restTip = () => { const r = btn().getBoundingClientRect(); return [r.left - 10, r.top + r.height / 2]; };
+  const norm = (x, y) => { const l = Math.hypot(x, y) || 1; return [x / l, y / l]; };
+  // игла лежит сбоку от кнопки и смотрит на неё: right — справа (остриё у правого края), иначе слева
+  let side = false;
+  const restTip = (right) => { const r = btn().getBoundingClientRect(); return [right ? r.right + 10 : r.left - 10, r.top + r.height / 2]; };
 
   // ---------- 1. игла выходит из узелка и ведёт нить к кнопке ----------
+  // Нить идёт только по свободному полю у края экрана: не перечёркивает подписи, шкалу и кнопку, без петель.
   async function adopt(anchorFn) {
     if (!T() || !btn()) return;
     active = true; phase = 'fall';
-    const W = innerWidth;
+    const W = innerWidth, H = innerHeight;
     T().setTheme(''); T().clear();
-    // кончик нитки остаётся на листе карты узелком, игла выходит из него
-    const H = innerHeight, r = restTip();
     const k = anchorFn ? anchorFn() : [W * 0.5, H - 60];
     const k0 = [Math.min(W - 30, Math.max(30, k[0])), Math.min(H - 46, Math.max(60, k[1]))];
-    T().knot(k0);
-    // петелька: от узелка влево под кнопкой, у левого поля разворот, остриё ложится к кнопке
-    const x = Math.max(44, r[0] - 46);
-    const low = Math.min(H - 24, Math.max(k0[1], r[1]) + 20);
-    await T().emerge(k0, [-0.8, 0.45], { ring: false, dur: 520 });
-    await T().moveAlong([
-      [Math.max(x + 34, k0[0] - 70), low],
-      [x, r[1] + 6],
-      [r[0] - 34, r[1]],
-      r,
-    ], { dur: 2400 });
+    const rb = btn().getBoundingClientRect();
+    side = k0[0] >= (rb.left + rb.right) / 2;      // к ближнему краю
+    const r = restTip(side), sg = side ? 1 : -1;
+    const mx = side ? W - 16 : 16;                  // поле у края экрана
+    // кончик нитки — узелок, он остаётся на месте и потом уходит вслед за нитью в прокол
+    T().knot(k0); T().tipKnot(true);
+    // к полю и вдоль него к кнопке, без возвратов назад (узелок может быть выше или ниже кнопки)
+    const dy = r[1] - k0[1], vs = dy >= 0 ? 1 : -1;
+    const y1 = k0[1] + vs * Math.min(40, Math.max(14, Math.abs(dy) * 0.3));
+    const pts = [[mx - sg * 4, y1]];
+    if (Math.abs(r[1] - y1) > 120) pts.push([mx, r[1] - vs * 70]);
+    if (Math.abs(r[1] - y1) > 40) pts.push([mx - sg * 16, r[1] - vs * 12]);
+    pts.push([r[0] + sg * 30, r[1]], r);
+    await T().emerge(k0, norm(pts[0][0] - k0[0], pts[0][1] - k0[1]), { ring: false, dur: 520 });
+    await T().moveAlong(pts, { dur: 2200 });
     phase = 'wait';
     if (pending) pierce();
   }
 
-  // ---------- 2. нажатие: игла протыкает кнопку и уходит в Нижний ----------
+  // ---------- 2. нажатие: игла протыкает кнопку, под бумагой выходит в Нижнем ----------
   function nnPoint() {
     const lb = [...document.querySelectorAll('#labels .lb-end')].find((n) => /Нижний/.test(n.textContent));
     const mk = lb && lb.previousElementSibling;
@@ -49,21 +54,15 @@
     if (phase !== 'wait') { pending = true; return; }
     phase = 'pierce';
     const t = T(), r = btn().getBoundingClientRect(), cy = r.top + r.height / 2;
-    await t.moveAlong([[r.left + 6, cy]], { dur: 320, ease: 'inQuad' });
-    await t.dive({ dur: 200, ring: false });
-    // под кнопкой нить не видна — игла выходит с правого края
-    await t.emerge([r.right - 4, cy], [1, -0.12], { ring: false, dur: 260 });
-    // дугой вверх к Нижнему, заходит снизу
-    const to = nnPoint();
-    await t.moveAlong([
-      [r.right + 34, cy - 30],
-      [Math.max(r.right + 20, to[0] - 26), (cy + to[1]) / 2 + 20],
-      [to[0] - 4, to[1] + 44],
-      to,
-    ], { dur: 1500 });
-    await t.dive({ dur: 420 });
-    // нить уходит в карту вслед за иглой; дальше её ведёт игла маршрута
-    await t.pullThrough({ dur: 700 });
+    // короткий укол в кнопку, игла уходит в бумагу
+    await t.moveAlong([[side ? r.right - 6 : r.left + 6, cy]], { dur: 320, ease: 'inQuad' });
+    await t.dive({ dur: 220, ring: false });
+    // нить с узелком утягивается в прокол, а под бумагой игла приходит в Нижний: там расходится круг
+    const total = t.lengths().reduce((a, b) => a + b, 0);
+    await t.pullTo(total, { dur: 900 });
+    t.clear();
+    t.pulse(nnPoint(), 0.7);
+    await new Promise((res) => setTimeout(res, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 260));
     active = false; phase = 'off';
     resolveSew();
   }

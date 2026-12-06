@@ -105,7 +105,7 @@
   ];
 
   // ---------- рисунок ----------
-  let W, H, cx, cy, R, K, needleG, shadowG, herG, herDot, herLab, pulse, route, routeLen;
+  let W, H, cx, cy, R, K, needleG, shadowG, herG, herDot, herLab, pulse, route, routeLen, tail, tailA;
   const st = { base: 0, tr: 0 };
   const pt = (p, s = K) => { const t = p.b * rad; return [cx + Math.sin(t) * p.km * s, cy - Math.cos(t) * p.km * s]; };
 
@@ -133,15 +133,15 @@
     word.style.top = f(cy + R + 34) + 'px';
     foot.style.top = f(cy + R + 34 + wh + 34) + 'px';
     input.style.top = f(cy - R) + 'px'; input.style.height = f(2 * R + wh + 70) + 'px';
-    svg.style.transformOrigin = fx.style.transformOrigin = `${f(cx)}px ${f(cy)}px`;
+    svg.style.transformOrigin = fx.style.transformOrigin = labs.style.transformOrigin = `${f(cx)}px ${f(cy)}px`;
     K = (R * 0.7) / NN.km;   // Нижний — на 0.7 радиуса
     draw();
     buildIce();
   }
 
   function draw() {
-    svg.textContent = '';
-    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.textContent = ''; labs.textContent = '';
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`); labs.setAttribute('viewBox', `0 0 ${W} ${H}`);
     const defs = el('defs', {}, svg);
     defs.innerHTML = `
       <radialGradient id="lkCard" cx="45%" cy="40%" r="65%"><stop offset="0" stop-color="#FBFCFC"/><stop offset=".85" stop-color="#EEF2F1"/><stop offset="1" stop-color="#DCE3E5"/></radialGradient>
@@ -195,19 +195,27 @@
 
     // города
     const city = (p, cls, name, dx, dy, anc) => {
-      const g = el('g', { class: cls, transform: `translate(${p.map(f)})` }, svg);
+      const g = el('g', { class: cls, transform: `translate(${p.map(f)})` }, labs);
       const dot = el('circle', { class: 'lk-city-dot', r: cls.includes('her') ? 4.6 : 3.2 }, g);
       const lab = el('text', { class: 'lk-city-lab', x: dx, y: dy, 'text-anchor': anc }, g); lab.textContent = name;
       return { g, dot, lab };
     };
+    {
+      const u = R / 113;
+      if (tailA) tailA.pause();
+      const tg = el('g', { transform: `translate(${nn.map(f)})` }, labs);
+      tail = el('path', { class: 'lk-tail', d: `M0,0 C${f(5 * u)},${f(9 * u)} ${f(15 * u)},${f(9 * u)} ${f(13 * u)},${f(19 * u)} S${f(3 * u)},${f(27 * u)} ${f(9 * u)},${f(34 * u)}` }, tg);
+      const sw = { a: -5 };
+      tailA = REDUCE ? null : animate(sw, { a: 7, duration: 2400, loop: true, alternate: true, ease: 'inOutSine', onUpdate: () => tail.setAttribute('transform', `rotate(${sw.a.toFixed(2)})`) });
+    }
     const ms = pt(MOSCOW);
     city(ms, 'lk-city lk-city--mos', 'Москва', 4, 21, 'middle');
     const fs = Math.max(13, R * 0.085);
-    const her = city(nn, 'lk-city lk-city--her', 'Нижний Новгород', 6, -fs * 0.95, 'end');
+    const her = city(nn, 'lk-city lk-city--her', 'Нижний Новгород', -9, -fs * 0.5, 'end');
     herG = her.g; herDot = her.dot; herLab = her.lab;
     herLab.setAttribute('font-size', f(fs));
-    pulse = el('circle', { class: 'lk-pulse', cx: nn[0], cy: nn[1], r: 5, opacity: 0 }, svg);
-    const mn = el('text', { class: 'lk-city-lab lk-city-lab--me', x: cx + R * 0.05, y: cy + R * 0.06 + 16, 'text-anchor': 'start' }, svg); mn.textContent = 'Минск';
+    pulse = el('circle', { class: 'lk-pulse', cx: nn[0], cy: nn[1], r: 5, opacity: 0 }, labs);
+    const mn = el('text', { class: 'lk-city-lab lk-city-lab--me', x: cx + R * 0.05, y: cy + R * 0.06 + 16, 'text-anchor': 'start' }, labs); mn.textContent = 'Минск';
 
     // стрелка с тенью
     const needle = (g, shadow) => {
@@ -239,7 +247,9 @@
   const ICE_OFF = 1.25;
   const iceCv = document.createElement('canvas'); iceCv.className = 'lk-ice'; iceCv.setAttribute('aria-hidden', 'true');
   const fx = document.createElementNS(NS, 'svg'); fx.setAttribute('class', 'lk-fx'); fx.setAttribute('aria-hidden', 'true');
-  svg.after(iceCv, fx);
+  // города и кончик нити — поверх инея, чтобы названия читались и на замёрзшем стекле
+  const labs = document.createElementNS(NS, 'svg'); labs.setAttribute('class', 'lk-labs'); labs.setAttribute('aria-hidden', 'true');
+  svg.after(iceCv, labs, fx);
   const ictx = iceCv.getContext('2d');
   let IN, iRGB, iA, iM, iImg, i32, sparks = [], lastTh = -1, raf = 0;
 
@@ -517,6 +527,7 @@
     await moveTo(T, 1900, 'outElastic(1, .35)');
     // нить прошивается от Минска к её городу, город загорается
     herG.classList.add('is-found');
+    animate(tail, { opacity: 0, duration: D(500), ease: 'inQuad', onComplete: () => tailA && tailA.pause() });
     route.style.visibility = '';
     const o = { p: 0 };
     await play(o, { p: 1, duration: D(1100), ease: 'inOutSine', onUpdate: () => { route.style.strokeDasharray = `${f(routeLen * o.p)} ${f(routeLen + 20)}`; } });
@@ -542,7 +553,7 @@
     lock.classList.add('is-open');
     // компас уходит, лист растворяется, под ним карта
     animate([head, word, foot], { opacity: 0, translateY: 10, duration: D(500), ease: 'inQuad' });
-    animate([svg, iceCv, fx], { scale: 1.12, opacity: 0, duration: D(1300), delay: D(250), ease: 'inCubic' });
+    animate([svg, iceCv, labs, fx], { scale: 1.12, opacity: 0, duration: D(1300), delay: D(250), ease: 'inCubic' });
     setTimeout(release, D(500));
     await play(lock, { opacity: 0, duration: D(1100), delay: D(500), ease: 'inQuad' });
     lock.remove();
@@ -575,11 +586,11 @@
   utils.set(caret, { opacity: 0 });
   utils.set(herG, { opacity: 0.45 });
   st.base = REST + 95; setNeedle();
-  utils.set(svg, { opacity: 0 });
+  utils.set([svg, labs], { opacity: 0 });
 
   const go = async () => {
     layout(); setNeedle();
-    animate(svg, { opacity: [0, 1], scale: [0.94, 1], duration: D(900), ease: 'outCubic' });
+    animate([svg, labs], { opacity: [0, 1], scale: [0.94, 1], duration: D(900), ease: 'outCubic' });
     // мороз схватывает стекло от кромки к центру, стрелка вязнет и застывает
     await wait(350);
     goal = REST; idle = false;
@@ -595,7 +606,60 @@
   (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(go);
 
   addEventListener('resize', () => {
-    if (phase !== 'ready' || busy || chs.length) return;
+    if (phase !== 'ready' || busy || chs.length || kb) return;
     layout();
   });
+
+  // ---------- клавиатура (iPhone, в т.ч. браузер Telegram) ----------
+  // экран не сжимается под клавиатурой, поэтому сами поднимаем вопрос, компас, поле и подсказку
+  // в видимую часть (visualViewport): компас уменьшается, кнопку заменяет «→» на клавиатуре
+  const vv = window.visualViewport, q = $('.lk-q'), kicker = $('.lk-kicker');
+  let kb = false, kbRaf = 0, inTop = '', inH = '', kbA;
+  const KB_MS = 460;
+  // сдвиг и масштаб компаса задаём сами одной строкой: порядок «сдвиг, потом масштаб» важен
+  const kbT = { y: 0, s: 1 };
+  const moveFlock = (y, s, o) => {
+    if (kbA) kbA.pause();
+    const fl = [svg, iceCv, labs, fx];
+    kbA = animate(kbT, { y, s, ...o, onUpdate: () => { const t = `translateY(${f(kbT.y)}px) scale(${kbT.s.toFixed(4)})`; fl.forEach((n) => { n.style.transform = t; }); } });
+  };
+  function fitKb() {
+    kbRaf = 0;
+    if (!vv || phase !== 'ready' || !document.contains(lock)) return;
+    const hv = vv.height, top = vv.offsetTop, on = H - hv > 120;
+    if (!on && !kb) return;
+    if (on) {
+      if (!kb) { inTop = input.style.top; inH = input.style.height; }
+      kb = true; lock.classList.add('is-kb');
+      const pad = 10, qs = 0.84, hq = q.offsetHeight * qs, ww = 72, mh = 26;
+      const y0 = top + pad;
+      const avail = top + hv - 8 - mh - ww - 12 - 10 - hq - y0;
+      const s = clamp(avail / (2 * R), 0.42, 1);
+      const cy2 = y0 + hq + 10 + s * R, wTop = cy2 + s * R + 12;
+      const headTop = parseFloat(head.style.top), wordTop = parseFloat(word.style.top), footTop = parseFloat(foot.style.top);
+      const o = { duration: D(KB_MS), ease: 'outCubic' };
+      animate(head, { translateY: y0 - (headTop + q.offsetTop), ...o });
+      animate(q, { scale: qs, ...o });
+      animate(kicker, { opacity: 0, ...o, duration: D(240) });
+      moveFlock(cy2 - cy, s, o);
+      animate(word, { translateY: wTop - wordTop, ...o });
+      animate(foot, { translateY: wTop + ww + 2 - footTop, ...o });
+      if (!busy) animate(btn, { opacity: 0, ...o, duration: D(200) });
+      input.style.top = f(wTop) + 'px'; input.style.height = ww + 'px';
+    } else {
+      kb = false; lock.classList.remove('is-kb');
+      const o = { duration: D(KB_MS), ease: 'outCubic' };
+      animate([head, word, foot], { translateY: 0, ...o });
+      animate(q, { scale: 1, ...o });
+      animate(kicker, { opacity: 1, ...o });
+      moveFlock(0, 1, o);
+      if (!busy) animate(btn, { opacity: 1, ...o });
+      input.style.top = inTop; input.style.height = inH;
+    }
+  }
+  const kbLater = () => { if (!kbRaf) kbRaf = requestAnimationFrame(fitKb); };
+  if (vv) { vv.addEventListener('resize', kbLater); vv.addEventListener('scroll', kbLater); }
+  // на iOS клавиатура закрывается не сразу: сверяемся ещё раз после её анимации
+  input.addEventListener('blur', () => setTimeout(kbLater, 350));
+  input.addEventListener('focus', () => setTimeout(kbLater, 350));
 })();

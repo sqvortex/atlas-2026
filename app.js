@@ -173,7 +173,7 @@
     const m = addLabel('mk-end', '', e[0], e[1], { ax: -50, ay: -50 });
     endMk.push(m);
     const west = e[0] < (A[0] + B[0]) / 2;
-    const lbl = addLabel('lb-end', '', e[0], e[1], { ax: west ? -20 : -80, ay: west ? 0 : -100, oy: west ? 15 : -15 });
+    const lbl = addLabel('lb-end', '', e[0], e[1], { ax: west ? -20 : -100, ay: west ? 0 : -100, ox: west ? 0 : 6, oy: west ? 15 : -15 });
     lbl.n.style.textAlign = west ? 'left' : 'right';
     lbl.n.innerHTML = west ? `${CITY[k]}<small>${WHO[k]}</small>` : `<small>${WHO[k]}</small>${CITY[k]}`;
   });

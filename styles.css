@@ -62,7 +62,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .lb-city.r4 { font-size: 11px; color: var(--ink-2); }
 .lb-river { font: italic 400 12px/1 var(--serif); color: #4D6C86; letter-spacing: .06em; }
 .lb-country { font: 400 15px/1 var(--serif); color: var(--ink-2); letter-spacing: .22em; font-style: italic; }
-.lb-end { font: 700 17px/1.05 var(--serif); color: var(--ink); text-shadow: 0 0 6px var(--snow), 0 0 2px var(--snow); }
+.lb-end { font: 700 17px/1.05 var(--serif); color: var(--ink); text-shadow: 0 0 1px var(--snow), 0 0 2px var(--snow), 0 0 4px var(--snow), 0 0 7px var(--snow), 0 0 12px var(--snow); }  /* светлый ореол: подпись не сливается с реками и границами */
 .lb-end small { display: block; font: italic 400 14px/1.3 var(--serif); color: var(--thread-dk); }
 .lb-month { font: italic 400 14px/1 var(--serif); color: var(--thread-dk); text-shadow: 0 0 5px var(--snow), 0 0 2px var(--snow); }
 .lb-month.is-fog { color: var(--ink-2); }
@@ -74,12 +74,12 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .intro__title { font: 400 clamp(44px, 13.4vw, 74px)/.9 var(--serif); letter-spacing: -.015em; color: var(--ink); }
 .intro__sub { margin-top: 16px; font: 400 14px/1.4 var(--sans); color: var(--ink-2); }
 
-.legend { position: absolute; left: 0; right: 0; bottom: calc(var(--safe-b) + 4.5vh); padding: 0 24px; display: flex; flex-direction: column; align-items: center; gap: 26px; }
+.legend { position: absolute; left: 0; right: 0; bottom: calc(var(--safe-b) + 6.5vh); padding: 0 24px; display: flex; flex-direction: column; align-items: center; gap: 26px; }
 .scale { width: min(300px, 100%); text-align: center; }
 .scale__num { font: 400 46px/1 var(--serif); font-variant-numeric: lining-nums tabular-nums; color: var(--ink); }
 .scale__unit { font-size: 22px; margin-left: 8px; font-style: italic; }
 .scale__bar { display: block; width: 100%; height: 22px; margin: 10px 0 8px; overflow: visible; }
-.scale__fill { fill: var(--thread); }
+.scale__fill { fill: var(--ink); }  /* шкала атласа — чернилами, красная только нить */
 .scale__frame { fill: none; stroke: var(--ink); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .scale__ticks line { stroke: var(--ink); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .scale__cap { font: 400 13px/1.4 var(--sans); color: var(--ink-2); }

@@ -126,22 +126,20 @@
     if (L < 1) return Promise.resolve();
     const dur = o.dur != null ? o.dur : clamp(420 + L * 2.1, 600, 2600);
     const s = { l: 0 };
-    // trace: нить ложится точно по следу острия (а не за ушком) — для тугих петель, где ушко срезало бы круг
+    // Игла — жёсткий стержень на пути: остриё в точке l, ушко на том же пути в точке l − длина иглы.
+    // Так игла поворачивает плавно, как вагончик по рельсам, ушко всегда лежит на нити, и нить выходит
+    // ровно из ушка, без заносов и рывков на поворотах. До старта путь продолжает прежнее направление иглы.
     const u0 = st.u.slice(), nl = NL * st.sc;
-    const trail = (l) => {
-      const r = st.runs[st.runs.length - 1]; if (!r) return;
-      const q = l >= nl ? probe.getPointAtLength(l - nl) : { x: start[0] - u0[0] * (nl - l), y: start[1] - u0[1] * (nl - l) };
-      const z = r[r.length - 1];
-      if (!z || Math.hypot(q.x - z[0], q.y - z[1]) > 2) r.push([q.x, q.y]);
-    };
+    const eyeAt = (l) => (l >= nl ? probe.getPointAtLength(l - nl) : { x: start[0] - u0[0] * (nl - l), y: start[1] - u0[1] * (nl - l) });
     return play(s, {
       l: L, duration: dur, ease: o.ease || 'inOutSine',
       onUpdate: () => {
         if (g !== gen) return;
-        const p = probe.getPointAtLength(s.l), a = probe.getPointAtLength(Math.min(L, s.l + 1.5)), b = probe.getPointAtLength(Math.max(0, s.l - 1.5));
-        if (Math.hypot(a.x - b.x, a.y - b.y) > 0.2) st.u = norm(a.x - b.x, a.y - b.y);
+        const p = probe.getPointAtLength(s.l), q = eyeAt(s.l);
+        if (nl > 0.5 && Math.hypot(p.x - q.x, p.y - q.y) > 0.5) st.u = norm(p.x - q.x, p.y - q.y);
+        else { const a = probe.getPointAtLength(Math.min(L, s.l + 1.5)), b = probe.getPointAtLength(Math.max(0, s.l - 1.5)); if (Math.hypot(a.x - b.x, a.y - b.y) > 0.2) st.u = norm(a.x - b.x, a.y - b.y); }
         st.tip = [p.x, p.y];
-        if (o.trace) trail(s.l); else record();
+        record();
       },
     });
   }

@@ -13,22 +13,30 @@
 .in-hint { position: absolute; left: 0; right: 0; padding: 0 30px; text-align: center; text-wrap: balance; font: italic 400 19px/1.3 var(--serif); color: var(--thread-dk); pointer-events: none; }
 .in-coords { position: absolute; left: 0; right: 0; bottom: calc(var(--safe-b) + 32px); padding: 0 28px; text-align: center; font: italic 400 13px/1.5 var(--serif); color: var(--ink-3); }
 
-/* конверт */
-.in-env-back { fill: #F3F6F5; stroke: var(--ink-2); stroke-width: .8; vector-effect: non-scaling-stroke; }
-.in-env-inside { fill: #DFE6E6; }
-.in-env-front { fill: #F3F6F5; stroke: var(--ink-2); stroke-width: .8; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
-.in-env-fold { fill: none; stroke: var(--ink-3); stroke-width: .7; vector-effect: non-scaling-stroke; }
-.in-flap { fill: #EAEFEE; stroke: var(--ink-2); stroke-width: .8; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
-.in-flap--in { fill: #E3E9E9; }
-.in-stamp { fill: #F6F8F7; stroke: var(--ink-4); stroke-width: .6; }
-.in-perf circle { fill: #F3F6F5; }
+/* конверт: тёплая бумага на холодном листе атласа */
+.in-env-back { fill: #F7F2E8; stroke: none; }
+.in-env-inside { fill: #E4DACA; }
+.in-env-front { fill: #F8F3EA; stroke: none; }
+.in-env-side { fill: #F4EEE3; }
+.in-env-side--r { fill: #F2ECE0; }
+.in-env-bottom { fill: #F6F0E6; stroke: rgba(80, 64, 40, .16); stroke-width: .6; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.in-env-paper { opacity: .55; mix-blend-mode: multiply; pointer-events: none; }
+.in-env-edge { fill: none; stroke: rgba(80, 64, 40, .22); stroke-width: .7; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.in-flap { fill: #F1EADD; stroke: rgba(80, 64, 40, .2); stroke-width: .7; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.in-flap--in { fill: #E9E0D0; }
+.in-stamp { fill: #FCFAF5; stroke: rgba(80, 64, 40, .2); stroke-width: .6; }
+.in-stamp-g { filter: drop-shadow(0 .6px .8px rgba(58, 46, 30, .22)); }
+.in-perf circle { fill: #F8F3EA; }
 .in-stamp-in { fill: none; stroke: var(--ink-2); stroke-width: .6; }
 .in-stamp-t { font: 400 7.5px/1 var(--serif); fill: var(--ink); letter-spacing: 1.2px; }
-.in-pm { fill: none; stroke: var(--ink-2); stroke-width: .8; opacity: .75; }
-.in-pm-t { font: 400 6.5px/1 var(--serif); fill: var(--ink-2); stroke: none; }
+.in-pm { fill: none; stroke: #3B4A5E; stroke-width: .8; opacity: .62; }
+.in-pm-t { font: 400 6.5px/1 var(--serif); fill: #3B4A5E; stroke: none; }
 .in-pm-d { font-size: 7px; }
-.in-to { font: italic 400 26px/1 var(--serif); fill: var(--ink); }
-.in-from { font: 400 12px/1 var(--serif); fill: var(--ink-2); }
+.in-to { font: italic 400 27px/1 var(--serif); fill: var(--ink); }
+.in-from { font: 400 12.5px/1 var(--serif); fill: var(--ink); opacity: .82; letter-spacing: .15px; }
+/* нить уходит за край конверта */
+.in-edge-turn { fill: none; stroke: #7A1428; stroke-width: 2.4; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.in-edge-dent { fill: rgba(58, 46, 30, .16); }
 .in-rule { stroke: var(--ink-4); stroke-width: .6; stroke-dasharray: 1 3; }
 .in-btn circle:first-child { fill: var(--snow); stroke: var(--ink); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .in-hole { fill: var(--ink); }
@@ -41,17 +49,21 @@
 .in-ring { fill: none; stroke: var(--thread); stroke-width: 1.2; }
 
 /* карточка */
-.in-card { position: absolute; left: 0; top: 0; transform-origin: 0 0; background: var(--snow); border-radius: 4px; padding: 32px 24px 28px 42px;
-  box-shadow: 0 18px 40px -18px rgba(30, 44, 64, .45), 0 0 0 .8px var(--ink-4); will-change: transform; }
-.in-card::before { content: ""; position: absolute; left: 21px; top: 26px; bottom: 26px; border-left: 1.6px dashed var(--thread); opacity: .75; }
-.in-hi { position: relative; font: 400 clamp(30px, 8.6vw, 36px)/1.04 var(--serif); margin-bottom: 12px; }
-.in-tx { position: relative; font: 400 18px/1.5 var(--serif); text-wrap: pretty; }
+.in-card { position: absolute; left: 0; top: 0; transform-origin: 0 0; background: #F9FBFA; border-radius: 4px; padding: 32px 18px 28px 38px;
+  box-shadow: 0 -2px 18px -8px rgba(30, 44, 64, .18), 0 22px 44px -16px rgba(30, 44, 64, .38), 0 0 0 .8px var(--ink-4); will-change: transform; }
+/* строчка той же ниткой: уходит вниз в карман, из-под конверта выходит к «В путь» */
+.in-card::before { content: ""; position: absolute; left: 19.5px; top: 26px; bottom: 0; width: 6px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='16'%3E%3Cpath d='M3 2.5V10.5' stroke='%23B0213A' stroke-width='2.6' stroke-linecap='round'/%3E%3Cpath d='M3 3V10' stroke='%236E1022' stroke-width='1.15' stroke-dasharray='2.3 2.1' opacity='.85'/%3E%3C/svg%3E") repeat-y 0 0 / 6px 16px; filter: drop-shadow(1px 2px 0 rgba(30, 44, 64, .18)); }
+.in-hi { position: relative; font: 400 clamp(30px, 8.6vw, 36px)/1.04 var(--serif); margin-bottom: 12px; white-space: nowrap; }
+.in-tx { position: relative; font: 400 18px/1.5 var(--serif); text-wrap: pretty; hyphens: manual; }
+.in-nb { white-space: nowrap; }
 .in-voice { position: relative; }
 .in-voice:not(:empty) { margin-top: 22px; }
 
 .in-go { position: absolute; left: 50%; z-index: 3; margin-left: -64px; width: 128px; padding: 15px 0 16px; font: 500 16px/1 var(--sans); color: var(--snow); background: var(--ink); border-radius: 999px; box-shadow: 0 1px 0 var(--thread-dk), 0 10px 24px -14px rgba(30, 44, 64, .7); }
 .in-go:active { transform: translateY(1px); }
 .in-go[hidden] { display: none; }
+#intro svg.in-tail { z-index: 2; }
 .in-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .in-sr:focus-visible { position: absolute; left: 50%; bottom: calc(var(--safe-b) + 70px); width: auto; height: auto; clip: auto; transform: translateX(-50%); padding: 10px 18px; border-radius: 999px; border: 1px solid var(--ink-3); font: 500 14px/1 var(--sans); }
 

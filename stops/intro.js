@@ -32,11 +32,11 @@
     from: 'из Минска, в Нижний Новгород',
     hint: 'Ниточка запуталась. Поможешь ей&nbsp;выбраться?',
     hi: 'Привет, котёнок',
-    body: 'Я сделал для тебя кое-что. Это наш с тобой год, от твоего города до моего.',
+    body: 'Я сделал для тебя <span class="in-nb">кое-что</span>. Это наш с тобой год, от твоего города до моего.',
     go: 'В путь',
   };
   const EW = 342, EH = 232;                     // конверт в своих единицах
-  const CX = 228, CY = 140;                     // перекрестье обвязки: правее и выше адреса, адрес нить не трогает
+  const CX = 214, CY = 110;                     // перекрестье обвязки: правее и выше адреса, над маркой; адрес и марку нить не трогает
 
   // ---------- разметка ----------
   const root = document.createElement('div');
@@ -70,24 +70,45 @@
     for (let i = 0; i < img.data.length; i += 4) { const v = 200 + Math.random() * 55; img.data[i] = v; img.data[i + 1] = v; img.data[i + 2] = v + 4; img.data[i + 3] = 26; }
     x.putImageData(img, 0, 0);
     root.querySelectorAll('.in-grain').forEach((g) => { g.style.backgroundImage = `url(${c.toDataURL()})`; });
+    window.__inGrain = c.toDataURL();
   }
 
   // ---------- конверт: задняя стенка, лицевой карман, клапан ----------
   const back = el('g', {}, svgBack);
   const defs = el('defs', {}, svgBack);
-  const sh = el('filter', { id: 'inShadow', x: '-20%', y: '-20%', width: '140%', height: '170%' }, defs);
-  el('feDropShadow', { dx: 0, dy: 14, stdDeviation: 12, 'flood-color': '#1E2C40', 'flood-opacity': .22 }, sh);
-  el('rect', { width: EW, height: EH, rx: 3, class: 'in-env-back', filter: 'url(#inShadow)' }, back);
+  // мягкая тень конверта: плотная у края и широкая рассеянная
+  const sh = el('filter', { id: 'inShadow', x: '-25%', y: '-25%', width: '150%', height: '180%' }, defs);
+  el('feDropShadow', { dx: 0, dy: 2, stdDeviation: 1.6, 'flood-color': '#1E2C40', 'flood-opacity': .16, result: 'a' }, sh);
+  el('feDropShadow', { dx: 0, dy: 16, stdDeviation: 14, 'flood-color': '#1E2C40', 'flood-opacity': .2 }, sh);
+  el('rect', { width: EW, height: EH, rx: 2.5, class: 'in-env-back', filter: 'url(#inShadow)' }, back);
   el('path', { d: `M0 0 L${EW} 0 L${EW / 2} 132 Z`, class: 'in-env-inside' }, back);
   const flapBack = el('path', { d: `M0 0 L${EW / 2} 132 L${EW} 0`, class: 'in-flap in-flap--in' }, back);   // открытый клапан (изнанка)
   flapBack.style.opacity = 0;
 
   const front = el('g', {}, svgFront);
-  el('path', { d: `M0 0 L${EW / 2} 132 L${EW} 0 L${EW} ${EH} L0 ${EH} Z`, class: 'in-env-front' }, front);
-  el('path', { d: `M0 ${EH} L148 120 Q171 104 194 120 L${EW} ${EH}`, class: 'in-env-fold' }, front);
-  el('path', { d: `M0 0 L${EW / 2} 132 L${EW} 0`, class: 'in-env-fold' }, front);
-  // марка-снежинка и штемпель
-  const stamp = el('g', { transform: 'translate(262 22)' }, front);
+  const fdefs = el('defs', {}, svgFront);
+  // бумажное волокно конверта (тот же шум, что у листа, но крупнее и теплее)
+  const grainPat = el('pattern', { id: 'inPaper', width: 120, height: 120, patternUnits: 'userSpaceOnUse' }, fdefs);
+  const grainImg = el('image', { width: 120, height: 120, preserveAspectRatio: 'none' }, grainPat);
+  const fsh = el('filter', { id: 'inFlapSh', x: '-10%', y: '-10%', width: '120%', height: '140%' }, fdefs);
+  el('feDropShadow', { dx: 0, dy: 1.6, stdDeviation: 1.8, 'flood-color': '#3A2E1E', 'flood-opacity': .2 }, fsh);
+  const pocket = `M0 0 L${EW / 2} 132 L${EW} 0 L${EW} ${EH} L0 ${EH} Z`;
+  el('path', { d: pocket, class: 'in-env-front' }, front);
+  // боковые клапаны и нижний — чуть разные по тону, как склеенная бумага
+  el('path', { d: `M0 0 L150 146 L0 ${EH} Z`, class: 'in-env-side' }, front);
+  el('path', { d: `M${EW} 0 L192 146 L${EW} ${EH} Z`, class: 'in-env-side in-env-side--r' }, front);
+  el('path', { d: `M0 ${EH} L150 146 Q171 136 192 146 L${EW} ${EH} Z`, class: 'in-env-bottom', filter: 'url(#inFlapSh)' }, front);
+  el('path', { d: pocket, class: 'in-env-paper', fill: 'url(#inPaper)' }, front);
+  el('path', { d: pocket, class: 'in-env-edge' }, front);
+  // адрес: три строки, как на настоящем конверте, левее нити
+  el('text', { x: 26, y: 180, class: 'in-to' }, front).textContent = TEXT.to;
+  const fromT = el('text', { x: 27, y: 200, class: 'in-from' }, front);
+  TEXT.from.split(', ').forEach((line, i, a) => {
+    const t = el('tspan', { x: 27, dy: i ? 15 : 0 }, fromT);
+    t.textContent = line + (i < a.length - 1 ? ',' : '');
+  });
+  // марка-снежинка внизу справа, целиком на кармане; штемпель гасит её угол
+  const stamp = el('g', { transform: 'translate(272 148)', class: 'in-stamp-g' }, front);
   el('rect', { width: 58, height: 70, class: 'in-stamp' }, stamp);
   const perf = el('g', { class: 'in-perf' }, stamp);
   for (let i = 0; i < 10; i++) { el('circle', { cx: (i + .5) * 5.8, cy: 0, r: 2.1 }, perf); el('circle', { cx: (i + .5) * 5.8, cy: 70, r: 2.1 }, perf); }
@@ -99,19 +120,28 @@
     el('path', { d: 'M50 50L44.5 38L50 10L55.5 38Z', fill: k ? '#1E2C40' : '#B0213A' }, g);
     el('path', { d: 'M50 10L55.5 38L50 50Z', fill: '#000', opacity: .18 }, g);
   }
-  el('circle', { cx: 50, cy: 50, r: 5, fill: '#EEF2F1', stroke: '#1E2C40', 'stroke-width': 2.5 }, rose);
+  el('circle', { cx: 50, cy: 50, r: 5, fill: '#FBF8F1', stroke: '#1E2C40', 'stroke-width': 2.5 }, rose);
   el('text', { x: 29, y: 56, 'text-anchor': 'middle', class: 'in-stamp-t' }, stamp).textContent = 'МИНСК';
-  const pm = el('g', { transform: 'translate(244 74)', class: 'in-pm' }, front);
-  el('circle', { r: 24 }, pm); el('circle', { r: 17, 'stroke-dasharray': '1 2' }, pm);
-  el('text', { y: -7, 'text-anchor': 'middle', class: 'in-pm-t', 'letter-spacing': 1 }, pm).textContent = 'МИНСК';
-  el('text', { y: 3, 'text-anchor': 'middle', class: 'in-pm-t in-pm-d' }, pm).textContent = '31·12·26';
-  el('path', { d: 'M26 -10q10 -6 20 0t20 0t20 0M26 0q10 -6 20 0t20 0t20 0M26 10q10 -6 20 0t20 0t20 0' }, pm);
-  // адрес
-  el('text', { x: 28, y: 199, class: 'in-to' }, front).textContent = TEXT.to;
-  el('text', { x: 29, y: 217, class: 'in-from' }, front).textContent = TEXT.from;
-    // клапан (закрытый) поверх кармана
+  const pm = el('g', { transform: 'translate(276 180) rotate(-8)', class: 'in-pm' }, front);
+  el('circle', { r: 23 }, pm); el('circle', { r: 16.5, 'stroke-dasharray': '1 2' }, pm);
+  el('text', { y: -6, 'text-anchor': 'middle', class: 'in-pm-t', 'letter-spacing': 1 }, pm).textContent = 'МИНСК';
+  el('text', { y: 4, 'text-anchor': 'middle', class: 'in-pm-t in-pm-d' }, pm).textContent = '31·12·26';
+  el('path', { d: 'M25 -9q8 -5 16 0t16 0M25 0q8 -5 16 0t16 0M25 9q8 -5 16 0t16 0' }, pm);
+  // клапан (закрытый) поверх кармана, с тенью на карман
   const flapG = el('g', {}, front);
-  el('path', { d: `M0 0 L${EW / 2} 132 L${EW} 0 Z`, class: 'in-flap' }, flapG);
+  el('path', { d: `M0 0 L${EW / 2} 132 L${EW} 0 Z`, class: 'in-flap', filter: 'url(#inFlapSh)' }, flapG);
+  el('path', { d: `M0 0 L${EW / 2} 132 L${EW} 0 Z`, class: 'in-env-paper', fill: 'url(#inPaper)' }, flapG);
+  // нить перегибается через край конверта и уходит за него: короткий загиб и вмятина на кромке
+  const edgeG = el('g', { class: 'in-edges' }, front);
+  const edgeMark = (x, y, nx, ny) => {
+    const g = el('g', { opacity: 0 }, edgeG);
+    el('ellipse', { cx: x + nx * 1.2, cy: y + ny * 1.2, rx: ny ? 3.4 : 1.3, ry: nx ? 3.4 : 1.3, class: 'in-edge-dent' }, g);
+    el('path', { d: `M${x - nx * 1.5} ${y - ny * 1.5} Q${x + nx * 2.6} ${y + ny * 2.6} ${x + nx * 1.4 + ny * 1.8} ${y + ny * 1.4 + nx * 1.8}`, class: 'in-edge-turn' }, g);
+    return g;
+  };
+  const EDGE = { top: edgeMark(CX, 0, 0, -1), bot: edgeMark(CX, EH, 0, 1), left: edgeMark(0, CY, -1, 0), right: edgeMark(EW, CY, 1, 0) };
+  grainImg.setAttribute('href', window.__inGrain); delete window.__inGrain;
+  const edge = (n, on, ms = 260) => animate(EDGE[n], { opacity: on ? 1 : 0, duration: D(ms), ease: 'outQuad' });
 
   // ---------- геометрия ----------
   let W = innerWidth, H = innerHeight, k = 1, E = { x: 0, y: 0 }, envDY = 0;
@@ -119,12 +149,14 @@
   const envToScreen = (x, y) => [E.x + x * k, E.y + envDY + y * k];
   function layout() {
     W = innerWidth; H = innerHeight;
-    k = clamp((W - 44) / EW, .78, 1.2);
+    k = clamp((W - 72) / EW, .74, 1.15);
     const hb = head.getBoundingClientRect();
-    E = { x: (W - EW * k) / 2, y: Math.max(hb.bottom + 44, H * 0.3) };
+    // конверт + хвост нити + подпись — одна группа по центру между заголовком и координатами
+    const top = hb.bottom + 34, bottom = H - 64, group = EH * k + 150;
+    E = { x: (W - EW * k) / 2, y: top + Math.max(0, (bottom - top - group) * 0.42) };
     [svgBack, svgFront].forEach((s) => { s.setAttribute('viewBox', `0 0 ${W} ${H}`); });
     placeEnv();
-    hint.style.top = `${Math.min(H - 110, E.y + EH * k + 150)}px`;
+    hint.style.top = `${Math.min(H - 118, E.y + EH * k + 84)}px`;
     // сетка атласа и рамка
     grat.setAttribute('viewBox', `0 0 ${W} ${H}`); grat.innerHTML = '';
     const g = el('g', { class: 'in-gr' }, grat), cx = W / 2, cy = E.y + EH * k / 2;
@@ -132,10 +164,6 @@
     el('line', { x1: cx, y1: 0, x2: cx, y2: H }, g); el('line', { x1: 0, y1: cy, x2: W, y2: cy }, g);
     el('rect', { x: 14, y: 14, width: W - 28, height: H - 28, class: 'in-neat' }, grat);
     el('rect', { x: 19, y: 19, width: W - 38, height: H - 38, class: 'in-neat in-neat--in' }, grat);
-  }
-  function placeEnv() {
-    const t = `translate(${E.x.toFixed(2)} ${(E.y + envDY).toFixed(2)}) scale(${k.toFixed(4)})`;
-    back.setAttribute('transform', t); front.setAttribute('transform', t);
   }
   function placeEnv() {
     const t = `translate(${E.x.toFixed(2)} ${(E.y + envDY).toFixed(2)}) scale(${k.toFixed(4)})`;
@@ -151,33 +179,43 @@
     const th = T();
     if (!th) { ready(); return; }
     const nl = th.NL, top = S(CX, 0), bot = S(CX, EH), C = S(CX, CY);
-    th.tipKnot(true);
+    th.tipKnot(false);
     // дугой сверху к верхнему краю, перегиб через край — и вниз по лицу конверта
     const f = th.tip;
     const a1 = [[Math.min(W - 24, Math.max(f[0], top[0]) + 56), Math.min(f[1], top[1]) - 70], [top[0] + 20, top[1] - 58], [top[0], top[1] - 14], [top[0], top[1] + nl]];
     await th.moveAlong(a1, { dur: 1700, ease: 'inSine' });
     th.split();
+    edge('top', true);
     const drop = th.dropFirst({ dur: 1500 });          // кусок с компаса втягивается следом, через край
     const l2 = bot[1] - top[1] - nl, v = (Math.PI / 2) * pathLen([f, ...a1]) / 1700;
     await th.moveAlong([[bot[0], bot[1]]], { dur: clamp(l2 / v * 1.0, 500, 1100), ease: 'outSine' });
     await th.dive({ dur: 280, ring: false });
+    edge('bot', true);
     // из-за левого края — поперёк, над адресом, и за правый край
+    edge('left', true);
     await th.emerge(S(0, CY), [1, 0], { ring: false, dur: 320 });
     await th.moveAlong([S(CX - 60, CY + 1), S(EW, CY)], { dur: 1150, ease: 'inOutSine' });
     await th.dive({ dur: 280, ring: false });
-    // из-под перекрестья — клубок неровных петель, потом свободный конец уходит вниз и в бумагу
-    const u0 = [0.62, -0.78], th0 = Math.atan2(u0[1], u0[0]);
+    edge('right', true);
+    // из-под перекрестья — узел-путаница: плавный трилистник с неровными петлями, без изломов
+    const u0 = [0.62, -0.78];
     await th.emerge(C, u0, { ring: false, dur: 340 });
-    // петли разного размера со смещёнными центрами: два с лишним витка, конец выходит справа вниз
-    const loop = [], n = 20, stp = (-th0 + 4 * Math.PI) / n, C0 = S(CX + 4, CY - 8);
+    showHint(1400);                                     // подпись появляется, пока нить ещё путается
+    const ax = 12.2, ay = 11.2, rot = -0.2, cr = Math.cos(rot), sn = Math.sin(rot);
+    const tref = (t, wob) => {
+      const x = (Math.sin(t) + 2 * Math.sin(2 * t)) * ax * (1 + wob), y = (Math.cos(t) - 2 * Math.cos(2 * t)) * ay * (1 + wob);
+      return [x * cr - y * sn, x * sn + y * cr];
+    };
+    // старт узла — в проколе C: центр сдвигаем так, чтобы кривая начиналась там
+    const t0 = 2.55, p0 = tref(t0, 0), K0 = [CX - p0[0], CY - 4 - p0[1]];
+    const loop = [], n = 34, span = Math.PI * 2 + 0.95;
     for (let i = 1; i <= n; i++) {
-      const t = i / n, ang = th0 + i * stp;
-      const r = (27 + 5 * Math.sin(t * Math.PI * 2.3 + 0.6) + Math.max(0, 12 - i * 4)) * k;
-      const cx = C0[0] + 12 * k * Math.sin(t * Math.PI * 2 + 0.4), cy = C0[1] + 7 * k * Math.cos(t * Math.PI * 1.6);
-      loop.push([cx + r * Math.cos(ang), cy + r * Math.sin(ang)]);
+      const t = i / n, q = tref(t0 + t * span, 0.09 * Math.sin(t * Math.PI * 3.1) + 0.12 * t);
+      loop.push(S(K0[0] + q[0], K0[1] + q[1]));
     }
-    hole = [E.x + (CX + 72) * k, E.y + EH * k + 58];
-    await th.moveAlong([...loop, S(CX + 36, CY + 42), S(CX + 54, EH - 8), S(CX + 66, EH + 18), hole], { dur: 3800, ease: 'inOutSine', trace: true });
+    // хвост: вниз, левее вертикали и правее адреса, за нижний край и в бумагу под конвертом
+    hole = [E.x + (CX - 30) * k, E.y + EH * k + 46];
+    await th.moveAlong([...loop, S(CX - 12, CY + 46), S(CX - 22, EH - 14), S(CX - 27, EH + 18), hole], { dur: 3400, ease: 'inOutSine', trace: true });
     await th.dive({ dur: 420 });
     await drop;
     ready();
@@ -185,7 +223,11 @@
   const pathLen = (p) => { let s = 0; for (let i = 1; i < p.length; i++) s += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); return s; };
 
   // нить легла: подпись и приглашение
-  let inviteT = 0;
+  let inviteT = 0, hintShown = false;
+  function showHint(delay) {
+    if (hintShown) return; hintShown = true;
+    animate([hint, coords], { opacity: [0, 1], translateY: [8, 0], duration: D(900), delay: stagger(D(180), { start: D(delay) }), ease: 'outCubic' });
+  }
   function ready() {
     phase = 'idle';
     const th = T();
@@ -193,7 +235,7 @@
       const L = th.lengths(); let acc = 0;
       steps = L.map((l) => (acc += l));               // вертикальная, горизонтальная, клубок
     }
-    animate([hint, coords], { opacity: [0, 1], translateY: [8, 0], duration: D(800), delay: stagger(D(160)), ease: 'outCubic' });
+    showHint(0);
     invite(2600);
   }
   function invite(ms) {
@@ -217,6 +259,9 @@
     if (th && steps.length && stepAt < steps.length) {
       if (stepAt === 0) animate(hint, { opacity: 0.4, duration: D(400) });
       th.pulse(hole, 0.4);
+      const d0 = [1000, 1200, 1700][stepAt] || 1200;
+      if (stepAt === 0) { edge('top', false, 200); setTimeout(() => edge('bot', false, 220), D(d0 * 0.75)); }
+      if (stepAt === 1) { edge('left', false, 200); setTimeout(() => edge('right', false, 220), D(d0 * 0.75)); }
       await th.pullTo(steps[stepAt], { dur: [1000, 1200, 1700][stepAt] || 1200, ease: 'inOutSine' });
       stepAt++;
     } else stepAt = steps.length;
@@ -248,21 +293,30 @@
     await riseCard();
   }
 
-  // карточка выезжает из конверта, конверт отъезжает вниз
+  // карточка выезжает из конверта, конверт отъезжает вниз.
+  // Низ карточки остаётся в кармане, ниже вершины V: внутренность конверта не видна, карточка «торчит» из него.
+  // Текст стоит выше линии кармана; «В путь» — под конвертом, отдельно от адреса; к кнопке тянется ниточка.
+  const TUCK = 150;                               // глубина карточки в кармане (единицы конверта; вершина V = 132)
+  const TXT_FLOOR = 12;                           // текст кончается выше этой линии конверта (ниже — V-линия и марка)
+  const GO_GAP = 26;                              // от нижнего края конверта до кнопки
   let cardFinal = null;
+  const hiEl = card.querySelector('.in-hi');
   function cardGeom() {
-    const cw = Math.min(330, W - 60);
+    const cw = Math.min(330, W - 60, EW * k - 28);   // уже конверта: боками в кармане
     card.style.width = `${cw}px`;
-    const ch = card.offsetHeight;
-    const top = Math.max(70, (H - (ch + EH * k * 0.62)) / 2);
+    hiEl.style.fontSize = `${clamp((cw - 56) / 7.6, 24, 36).toFixed(1)}px`;   // «Привет, котёнок» в одну строку
+    card.style.paddingBottom = `${Math.round(28 + (TUCK - TXT_FLOOR) * k)}px`;
+    const ch = card.offsetHeight, gh = go.offsetHeight || 47;
+    const total = (ch - TUCK * k) + EH * k + GO_GAP + gh;    // видимая часть карточки + конверт + кнопка
+    const top = Math.max(36, (H - total) / 2 - 10);
     return { cw, ch, top, left: (W - cw) / 2 };
   }
   function placeCard(s, top, left) {
     card.style.transform = `translate(${left.toFixed(1)}px, ${top.toFixed(1)}px) scale(${s.toFixed(4)})`;
-    // ниже кармана карточку не видно: она внутри конверта
+    // ниже кармана карточку не видно: она внутри конверта (тень сверху и по бокам не срезаем)
     const envBottom = E.y + envDY + EH * k, bottom = top + card.offsetHeight * s;
     const cut = Math.max(0, (bottom - envBottom) / s);
-    card.style.clipPath = `inset(0 0 ${cut.toFixed(1)}px 0)`;
+    card.style.clipPath = `inset(-60px -60px ${cut.toFixed(1)}px -60px)`;
   }
   async function riseCard() {
     cardFinal = cardGeom();
@@ -270,7 +324,7 @@
     const left0 = E.x + 15 * k, top0 = E.y + 10 * k;
     card.style.opacity = 1;
     placeCard(s0, top0, left0);
-    const dyEnv = cardFinal.top + cardFinal.ch - 30 * k - E.y;   // клапан у нижнего края карточки
+    const dyEnv = cardFinal.top + cardFinal.ch - TUCK * k - E.y;   // низ карточки уходит в карман
     const o = { t: 0 };
     await play(o, {
       t: 1, duration: D(1700), ease: 'inOutCubic',
@@ -285,10 +339,55 @@
     card.setAttribute('aria-hidden', 'false');
     placeCard(1, cardFinal.top, cardFinal.left);
     animate(card.querySelectorAll('.in-hi, .in-tx, .in-voice'), { opacity: [0, 1], translateY: [8, 0], duration: D(700), delay: stagger(D(160)), ease: 'outCubic' });
-    go.style.top = `${E.y + envDY + EH * k * 0.58}px`;
+    placeGo();
     go.hidden = false;
     animate(go, { opacity: [0, 1], translateY: [10, 0], duration: D(700), delay: D(500), ease: 'outCubic' });
     phase = 'card';
+    await wait(D(700));
+    drawTail(true);
+  }
+  function placeGo() {
+    const t = E.y + envDY + EH * k + GO_GAP;
+    go.style.top = `${t}px`;
+    // на низком экране кнопка не должна наезжать на координаты: тогда они тихо гаснут
+    const clash = t + (go.offsetHeight || 47) > coords.getBoundingClientRect().top - 10;
+    animate(coords, { opacity: clash ? 0 : 1, duration: D(400) });
+  }
+  // всё на место без анимации (поворот экрана, появилось голосовое)
+  function settleCard() {
+    cardFinal = cardGeom();
+    envDY = cardFinal.top + cardFinal.ch - TUCK * k - E.y; placeEnv();
+    placeCard(1, cardFinal.top, cardFinal.left);
+    placeGo();
+    drawTail(false);
+  }
+
+  // ниточка: строчка по полю карточки уходит в карман, выходит из-под нижнего края конверта и ныряет под «В путь»
+  const tailSvg = el('svg', { class: 'in-tail th-paper', 'aria-hidden': 'true' });
+  root.insertBefore(tailSvg, hint);
+  const tailMask = el('mask', { id: 'inTailMask', maskUnits: 'userSpaceOnUse' }, el('defs', {}, tailSvg));
+  const tailM = el('path', { fill: 'none', stroke: '#fff', 'stroke-width': 10, 'stroke-linecap': 'round' }, tailMask);
+  const tailG = el('g', { class: 'th-rope', mask: 'url(#inTailMask)' }, tailSvg);
+  const tailParts = ['sh', 'base', 'ply', 'hi'].map((c) => el('path', { class: 'th-rope__' + c }, tailG));
+  let tailOn = false;
+  function drawTail(animated) {
+    if (!cardFinal || go.hidden) return;
+    tailSvg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    const eb = E.y + envDY + EH * k;
+    const sx = cardFinal.left + 22.3, sy = eb - 2;                  // под строчкой карточки
+    const bx = W / 2 - 64, by = eb + GO_GAP + (go.offsetHeight || 47) / 2;
+    const ex = bx + 18;                                           // кончик прячется под кнопку
+    const f = (v) => v.toFixed(1);
+    const d = `M${f(sx)} ${f(sy)} C${f(sx)} ${f(by - 4)} ${f(bx - 30)} ${f(by + 2)} ${f(ex)} ${f(by)}`;
+    tailParts.forEach((p) => p.setAttribute('d', d)); tailM.setAttribute('d', d);
+    tailMask.setAttribute('x', 0); tailMask.setAttribute('y', 0); tailMask.setAttribute('width', W); tailMask.setAttribute('height', H);
+    lastKnot = [bx, by];
+    // ниточка «выползает» из-под конверта к кнопке: маска прорисовывается вдоль пути
+    if (!animated || REDUCE || tailOn) { tailM.style.strokeDasharray = ''; tailM.style.strokeDashoffset = ''; tailOn = true; return; }
+    tailOn = true;
+    const len = tailM.getTotalLength() + 12, o = { v: len };
+    tailM.style.strokeDasharray = `${len} ${len}`; tailM.style.strokeDashoffset = len;
+    animate(o, { v: 0, duration: 1100, ease: 'inOutSine', onUpdate: () => { tailM.style.strokeDashoffset = o.v; } });
   }
 
   // голосовое: появится само, когда рядом будут privet.ogg и words.js
@@ -301,7 +400,7 @@
       const v = window.StopKit.voice({ src: 'media/intro/privet', words: w.words, dur: w.dur, time: 'голосовое' });
       $('.in-voice').appendChild(v.el);
       introVoice = v;
-      if (phase === 'card') { cardFinal = cardGeom(); placeCard(1, cardFinal.top, cardFinal.left); }
+      if (phase === 'card') settleCard();
     };
     s.onerror = () => s.remove();
     document.head.appendChild(s);
@@ -339,7 +438,7 @@
   addEventListener('resize', () => {
     if (!alive) return;
     layout();
-    if (phase === 'card' || phase === 'leaving') { cardFinal = cardGeom(); envDY = cardFinal.top + cardFinal.ch - 30 * k - E.y; placeEnv(); placeCard(1, cardFinal.top, cardFinal.left); go.style.top = `${E.y + envDY + EH * k * 0.58}px`; }
+    if (phase === 'card' || phase === 'leaving') settleCard();
   });
 
   const gate = window.LOCK_GATE || Promise.resolve();
