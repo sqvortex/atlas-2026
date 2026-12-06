@@ -1,0 +1,18 @@
+/* Кнопка фоновой музыки (stops/music.js). Над картой и остановками, под финалом и входом. */
+.bgm { position: fixed; z-index: 25; right: 8px; top: calc(var(--safe-t) + 10px); width: 44px; height: 44px; display: grid; place-items: center; opacity: 0; pointer-events: none; transition: opacity .6s; }
+.bgm.is-shown { opacity: 1; pointer-events: auto; }
+.bgm svg { width: 22px; height: 22px; overflow: visible; fill: none; stroke: var(--ink); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.bgm .bgm__head { fill: var(--ink); stroke: none; transition: fill .3s; }
+.bgm .bgm__off { stroke: var(--thread); stroke-width: 1.6; stroke-dasharray: 22; stroke-dashoffset: 22; transition: stroke-dashoffset .45s cubic-bezier(.3, .7, .2, 1); }
+.bgm.is-off .bgm__off { stroke-dashoffset: 0; }
+.bgm.is-off .bgm__note, .bgm.is-off .bgm__beam { stroke: var(--ink-3, #6B7787); }
+.bgm.is-off .bgm__head { fill: var(--ink-3, #6B7787); }
+
+
+/* место под кнопку на карте */
+body.has-bgm .hud { right: 60px; }
+body.has-bgm .btn-overview { top: calc(var(--safe-t) + 58px); }
+@media (min-width: 760px) {
+  body.has-bgm .hud { right: auto; }
+  body.has-bgm .btn-overview { top: 22px; right: 60px; }
+}

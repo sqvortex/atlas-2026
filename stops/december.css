@@ -1,0 +1,102 @@
+/* Остановка 1 — Декабрь: «Можно вернусь?» — набор её сообщения и звезда в ответ */
+.dec { position: absolute; inset: 0; display: flex; flex-direction: column; padding-top: calc(var(--safe-t) + 84px); }
+.dec__date { text-align: center; font: 400 11px/1.3 var(--sans); letter-spacing: .13em; text-transform: uppercase; color: var(--ink-2); padding: 0 16px; }
+.dec__date b { color: var(--thread); font-weight: 500; }
+@media (max-width: 389px) { .dec__date b { display: block; margin-top: 3px; } .dec__date .dot { display: none; } }
+.dec__time { text-align: center; margin-top: 6px; font: 400 clamp(48px, 15vw, 66px)/.9 var(--serif); font-variant-numeric: lining-nums; letter-spacing: -.02em; }
+
+.dec__erased { position: relative; flex: 1; min-height: 70px; margin: 14px 22px 0; }
+.dec__erased svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.dec__ghost { fill: none; stroke: var(--ink-2); stroke-linecap: round; stroke-linejoin: round; }
+.dec__cap { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; font: italic 400 15px/1.35 var(--serif); color: var(--ink-2); }
+
+.dec__hint { text-align: center; margin: 0 16px 8px; font: 400 13px/1.3 var(--sans); color: var(--ink-2); }
+.dec__draft { position: relative; margin: 0 14px 10px; padding: 12px 58px 13px 16px; background: #F7F9F8; border: 1px solid var(--ink-4); border-radius: 18px 18px 18px 6px; box-shadow: 0 10px 26px -18px rgba(30, 44, 64, .55); }
+.dec__who { font: 500 11px/1 var(--sans); color: var(--thread-dk); letter-spacing: .06em; text-transform: uppercase; }
+.dec__txt { margin-top: 7px; font: 400 18px/1.38 var(--serif); min-height: 50px; }
+.dec__txt .rest { color: transparent; }
+.dec__caret { display: inline-block; width: 2px; height: 1.05em; background: var(--thread); vertical-align: -.15em; margin-left: 1px; animation: dec-blink 1s steps(1) infinite; }
+@keyframes dec-blink { 50% { opacity: 0; } }
+.dec__send { position: absolute; right: 10px; bottom: 10px; width: 40px; height: 40px; border-radius: 50%; background: var(--ink-4); display: grid; place-items: center; transition: background .3s; }
+.dec__send svg { width: 16px; height: 16px; fill: none; stroke: var(--snow); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.dec__send.is-ready { background: var(--thread); box-shadow: 0 0 0 0 rgba(176, 33, 58, .5); }
+
+.dec__kb { padding: 9px 4px calc(var(--safe-b) + 12px); background: var(--snow-2); border-top: 1px solid var(--ink-4); touch-action: manipulation; }
+.dec__row { display: flex; justify-content: center; gap: 5px; margin-top: 7px; }
+.dec__row:first-child { margin-top: 0; }
+.dec__k { flex: 0 0 calc((100% - 50px) / 11); height: 42px; display: grid; place-items: center; padding: 0; background: #F7F9F8; border: 1px solid var(--ink-4); border-bottom-color: var(--ink-3); border-radius: 6px; font: 400 19px/1 var(--serif); color: var(--ink); touch-action: manipulation; }
+.dec__k.is-on { background: var(--thread); border-color: var(--thread-dk); color: var(--snow); transform: translateY(1px); }
+.dec__k--wide { flex-basis: calc((100% - 50px) / 11 * 1.5); font: 500 12px/1 var(--sans); color: var(--ink-2); }
+.dec__k--space { flex: 0 0 52%; font: italic 400 13px/1 var(--serif); color: var(--ink-3); }
+
+/* ответ звездой */
+.dec2 { padding-top: calc(var(--safe-t) + 84px); }
+.dec2__sent { margin: 8px 18px 0; align-self: flex-start; max-width: 88%; padding: 12px 16px 11px; background: #F7F9F8; border: 1px solid var(--ink-4); border-radius: 18px 18px 18px 6px; box-shadow: 0 10px 26px -18px rgba(30, 44, 64, .55); }
+.dec2__sent p { font: 400 17px/1.38 var(--serif); }
+.dec2__sent small { display: block; margin-top: 6px; text-align: right; font: 400 11px/1 var(--sans); color: var(--ink-3); }
+.dec2__sky { position: relative; flex: 1; min-height: 160px; }
+.dec2__sky svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.dec2__reply { position: absolute; right: 22px; top: 8px; text-align: right; font: 400 11px/1 var(--sans); color: var(--ink-3); letter-spacing: .06em; text-transform: uppercase; }
+.dec2__reply b { display: block; margin-top: 6px; font: 400 28px/1 var(--serif); letter-spacing: -.01em; text-transform: none; color: var(--thread); }
+.dec2__after { padding: 0 34px calc(var(--safe-b) + 104px); text-align: center; }
+.dec2__after h2 { font: 400 30px/1.05 var(--serif); letter-spacing: -.01em; font-weight: 400; }
+.dec2__after p { margin: 10px auto 0; max-width: 30ch; font: italic 400 16px/1.4 var(--serif); color: var(--ink-2); }
+
+/* невысокие экраны (iPhone SE, mini): клавиатура и заголовок компактнее */
+@media (max-height: 700px) {
+  .dec { padding-top: calc(var(--safe-t) + 78px); }
+  .dec__time { font-size: 44px; margin-top: 4px; }
+  .dec__erased { min-height: 40px; margin-top: 8px; }
+  .dec__cap { font-size: 14px; }
+  .dec__txt { font-size: 16px; min-height: 44px; }
+  .dec__k { height: 37px; font-size: 17px; }
+  .dec__row { margin-top: 6px; }
+  .dec2__sent p { font-size: 15px; }
+  .dec2__after h2 { font-size: 26px; }
+}
+
+/* реакция-огонёк под её сообщением */
+.dec2__sent { position: relative; }
+.dec2__react { position: absolute; left: 14px; bottom: -15px; width: 40px; height: 28px; display: grid; place-items: center; background: #F7F9F8; border: 1px solid var(--ink-4); border-radius: 999px; box-shadow: 0 4px 10px -6px rgba(30, 44, 64, .5); }
+.dec-lf { width: 16px; height: 24px; overflow: visible; }
+.dec-lf--fly { position: absolute; z-index: 9; width: 16px; height: 24px; pointer-events: none; filter: drop-shadow(0 0 6px rgba(240, 120, 60, .6)); }
+.dec-lf__o, .dec-lf__c, .dec2__flick { transform-box: fill-box; transform-origin: 50% 100%; }
+/* нить, которую она ведёт пальцем */
+.dec2__trace { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 5; }
+.dec2__dash { fill: none; stroke: var(--thread); stroke-width: 1.6; stroke-dasharray: .1 7; stroke-linecap: round; opacity: .55; }
+.dec2__bead { fill: var(--thread); opacity: .4; }
+.dec2__needle { fill: #DDE3E8; stroke: var(--ink); stroke-width: .8; }
+.dec2__eye { fill: var(--snow); stroke: var(--ink); stroke-width: .7; }
+.dec2__hint { position: absolute; left: 0; right: 0; z-index: 6; text-align: center; letter-spacing: .01em; font: italic 400 15px/1.2 var(--serif); color: var(--thread-dk); pointer-events: none; }
+
+/* ночь 31.12: часы к полуночи, нить подшивает два сообщения */
+.dec3 { position: absolute; inset: 0; display: flex; flex-direction: column; padding: calc(var(--safe-t) + 84px) 24px calc(var(--safe-b) + 96px); }
+.dec3__clock { text-align: center; margin-top: 8px; font: 400 clamp(56px, 18vw, 80px)/.9 var(--serif); font-variant-numeric: lining-nums tabular-nums; letter-spacing: -.02em; color: var(--ink); }
+.dec3__clock i { font-style: normal; color: var(--thread); padding: 0 .04em; }
+.dec3__msgs { flex: 1; position: relative; }
+.dec3__msgs .msg { position: absolute; max-width: 80%; }
+.dec3__msgs .msg.her { right: 0; }
+.dec3__msgs .msg.his { left: 0; }
+.dec3__cap { text-align: center; }
+.dec3__cap p { font: italic 400 18px/1.4 var(--serif); color: var(--ink-2); }
+.dec3__cap p + p { color: var(--thread); }
+.dec3__svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.dec3 { max-width: 560px; margin: 0 auto; }
+.dec3__knot { fill: var(--thread); stroke: var(--rope-ply); stroke-width: .8; transform-box: fill-box; transform-origin: 50% 50%; }
+@media (max-height: 700px) { .dec3__cap p { font-size: 16px; } }
+
+/* живая нить: основная прядь, вторая прядь витками, блик, тень; общая для декабря */
+.stop { --rope-ply: #6E1022; --rope-hi: rgba(255, 228, 232, .7); --rope-sh: rgba(30, 44, 64, .22); }
+.stop.is-night { --rope-ply: #8E1A30; --rope-hi: rgba(255, 214, 220, .62); --rope-sh: rgba(4, 8, 18, .55); }
+.dec-rope path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.dec-rope__shadow { stroke: var(--rope-sh); stroke-width: 3.2; transform: translate(1.2px, 2.6px); }
+.dec-rope__base { stroke: var(--thread); stroke-width: 2.6; }
+.dec-rope__ply { stroke: var(--rope-ply); stroke-width: 1.15; stroke-dasharray: 2.3 2.1; stroke-linecap: butt; opacity: .85; }
+.dec-rope__hi { stroke: var(--rope-hi); stroke-width: .7; stroke-dasharray: 1.3 3.1; stroke-dashoffset: -2.6; }
+.dec-rope--st .dec-rope__base { stroke-width: 2.4; }
+/* игла: сталь с бликом */
+.dec-needle { pointer-events: none; }
+.dec-needle__body { fill: #CBD3DB; stroke: #5E6B7A; stroke-width: .5; }
+.stop.is-night .dec-needle__body { fill: #DCE3EA; stroke: #8794A3; }
+.dec-needle__eye { fill: var(--snow); stroke: #5E6B7A; stroke-width: .35; }
+.dec-needle__shine { stroke: #fff; stroke-width: .55; stroke-linecap: round; opacity: .85; }

@@ -1,0 +1,23 @@
+/* Одна нить через весь сайт (stops/thread.js) */
+#thread { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 70; pointer-events: none; overflow: visible;
+  --rope-ply: #6E1022; --rope-hi: rgba(255, 228, 232, .7); --rope-sh: rgba(30, 44, 64, .22); --rope: var(--thread); }
+#thread.th--night { --rope-ply: #8E1A30; --rope-hi: rgba(255, 214, 220, .62); --rope-sh: rgba(4, 8, 18, .55); }
+#thread.th--fog { --rope: #8B5560; --rope-ply: #6E4650; --rope-sh: rgba(51, 64, 79, .16); opacity: .82; }
+.th-probe { fill: none; stroke: none; visibility: hidden; }
+.th-paper { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; z-index: 5;
+  --rope-ply: #6E1022; --rope-hi: rgba(255, 228, 232, .7); --rope-sh: rgba(30, 44, 64, .22); --rope: var(--thread); }
+.th-paper--under { z-index: 0; }
+.stop.is-night .th-paper { --rope-ply: #8E1A30; --rope-hi: rgba(255, 214, 220, .62); --rope-sh: rgba(4, 8, 18, .55); }
+.th-rope path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.th-rope__sh { stroke: var(--rope-sh); stroke-width: 3.2; transform: translate(1.2px, 2.6px); }
+.th-rope__base { stroke: var(--rope); stroke-width: 2.6; }
+.th-rope__ply { stroke: var(--rope-ply); stroke-width: 1.15; stroke-dasharray: 2.3 2.1; stroke-linecap: butt; opacity: .85; }
+.th-rope__hi { stroke: var(--rope-hi); stroke-width: .7; stroke-dasharray: 1.3 3.1; stroke-dashoffset: -2.6; }
+.th-needle__body { fill: #CBD3DB; stroke: #5E6B7A; stroke-width: .5; }
+#thread.th--night .th-needle__body { fill: #DCE3EA; stroke: #8794A3; }
+.th-needle__eye { fill: var(--snow); stroke: #5E6B7A; stroke-width: .35; }
+.th-needle__shine { stroke: #fff; stroke-width: .55; stroke-linecap: round; opacity: .85; }
+.th-ring { fill: none; stroke: var(--thread); stroke-width: 1.2; opacity: 0; }
+/* игла карты ушла в остановку */
+#map .needle.is-away { opacity: 0 !important; }
+.th-knot { fill: var(--rope); stroke: var(--rope-ply); stroke-width: .8; }

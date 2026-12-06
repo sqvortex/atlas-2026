@@ -1,0 +1,145 @@
+/* Палитра: снежная бумага атласа, чернила гравюры, красная нить */
+:root {
+  --snow: #EEF2F1;
+  --snow-2: #E4EBEB;
+  --water: #D5E0E3;
+  --ink: #1E2C40;
+  --ink-2: #56667A;
+  --ink-3: #9AA7B4;
+  --ink-4: #C3CDD5;
+  --thread: #B0213A;
+  --thread-dk: #7C1428;
+  --serif: "Old Standard TT", "Times New Roman", serif;
+  --sans: "Golos Text", system-ui, sans-serif;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-t: env(safe-area-inset-top, 0px);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; background: var(--snow); color: var(--ink); overflow: hidden; }
+body { font-family: var(--sans); -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--thread); outline-offset: 3px; }
+
+#app { position: fixed; inset: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+#map { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#fog { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#labels { position: absolute; inset: 0; pointer-events: none; }
+
+/* Бумажное зерно — растр из шума, генерируется в app.js один раз */
+.grain { position: absolute; inset: 0; pointer-events: none; opacity: .5; mix-blend-mode: multiply; background-size: 220px 220px; }
+
+/* ---------- карта (геометрия в км, штрихи постоянной толщины) ---------- */
+#map .water { fill: var(--water); }
+#map .land { fill: var(--snow); stroke: var(--ink-2); stroke-width: .7; vector-effect: non-scaling-stroke; }
+#map .lake { fill: url(#hatch); stroke: var(--ink-2); stroke-width: .6; vector-effect: non-scaling-stroke; }
+#map .grat { fill: none; stroke: var(--ink-4); stroke-width: .6; stroke-dasharray: 1 3; vector-effect: non-scaling-stroke; }
+#map .region { fill: none; stroke: var(--ink-4); stroke-width: .6; stroke-dasharray: 3 2; vector-effect: non-scaling-stroke; }
+#map .border { fill: none; stroke: var(--ink); stroke-width: 1.6; stroke-dasharray: 9 3 2 3; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+#map .border-halo { fill: none; stroke: #8FA2B6; stroke-width: 8; opacity: .34; stroke-linejoin: round; vector-effect: non-scaling-stroke; }  /* лента вдоль границы, как в старых атласах */
+#map .river { fill: none; stroke: #5E7E98; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+#map .city { fill: var(--snow); stroke: var(--ink); stroke-width: 1; vector-effect: non-scaling-stroke; }
+#map .city--capital { fill: var(--ink); }
+#map .plan { fill: none; stroke: var(--ink-3); stroke-linecap: round; stroke-dasharray: 0 4.2; vector-effect: non-scaling-stroke; stroke-width: 1.6; }
+#map .thread { fill: none; stroke: var(--thread); stroke-linecap: round; stroke-linejoin: round; }
+#map .thread-shadow { fill: none; stroke: var(--thread-dk); opacity: .18; stroke-linecap: round; }
+#map .reveal { fill: none; stroke: #fff; stroke-linecap: round; stroke-linejoin: round; }
+#map .stop-ring { fill: var(--snow); stroke: var(--thread); vector-effect: non-scaling-stroke; stroke-width: 1.4; transition: fill .4s; }
+#map .stop.is-passed .stop-ring { fill: var(--thread); }
+#map .stop-pulse { fill: none; stroke: var(--thread); vector-effect: non-scaling-stroke; stroke-width: 1; opacity: 0; }
+#map .end-outer { fill: var(--snow); stroke: var(--ink); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+#map .end-inner { fill: var(--ink); }
+#map .needle-body { fill: #DDE3E8; stroke: var(--ink); stroke-width: .8; vector-effect: non-scaling-stroke; }
+#map .needle-eye { fill: var(--snow); stroke: var(--ink); stroke-width: .7; vector-effect: non-scaling-stroke; }
+#map .plate-mask { fill: var(--snow); }
+#map .neat { fill: none; stroke: var(--ink); vector-effect: non-scaling-stroke; }
+#map .tick { stroke: var(--ink); stroke-width: .8; vector-effect: non-scaling-stroke; }
+
+/* ---------- подписи (HTML, постоянный размер) ---------- */
+.lb { position: absolute; left: 0; top: 0; white-space: nowrap; transform: translate(-9999px, 0); transition: opacity .5s, visibility .5s; }
+.lb-city { font: 400 12px/1 var(--serif); color: var(--ink); padding-left: 7px; transform-origin: 0 50%; }
+.lb-city.r2 { font-size: 15px; font-weight: 700; }
+.lb-city.r4 { font-size: 11px; color: var(--ink-2); }
+.lb-river { font: italic 400 12px/1 var(--serif); color: #4D6C86; letter-spacing: .06em; }
+.lb-country { font: 400 15px/1 var(--serif); color: var(--ink-2); letter-spacing: .22em; font-style: italic; }
+.lb-end { font: 700 17px/1.05 var(--serif); color: var(--ink); text-shadow: 0 0 6px var(--snow), 0 0 2px var(--snow); }
+.lb-end small { display: block; font: italic 400 14px/1.3 var(--serif); color: var(--thread-dk); }
+.lb-month { font: italic 400 14px/1 var(--serif); color: var(--thread-dk); text-shadow: 0 0 5px var(--snow), 0 0 2px var(--snow); }
+.lb-month.is-fog { color: var(--ink-2); }
+.lb-tick { font: 400 10px/1 var(--serif); color: var(--ink-2); }
+.lb.is-hidden { opacity: 0 !important; visibility: hidden; }
+
+/* ---------- обзор ---------- */
+.intro { position: absolute; left: 0; right: 0; top: calc(var(--safe-t) + 6.5vh); padding: 0 24px; text-align: center; pointer-events: none; }
+.intro__title { font: 400 clamp(44px, 13.4vw, 74px)/.9 var(--serif); letter-spacing: -.015em; color: var(--ink); }
+.intro__sub { margin-top: 16px; font: 400 14px/1.4 var(--sans); color: var(--ink-2); }
+
+.legend { position: absolute; left: 0; right: 0; bottom: calc(var(--safe-b) + 4.5vh); padding: 0 24px; display: flex; flex-direction: column; align-items: center; gap: 26px; }
+.scale { width: min(300px, 100%); text-align: center; }
+.scale__num { font: 400 46px/1 var(--serif); font-variant-numeric: lining-nums tabular-nums; color: var(--ink); }
+.scale__unit { font-size: 22px; margin-left: 8px; font-style: italic; }
+.scale__bar { display: block; width: 100%; height: 22px; margin: 10px 0 8px; overflow: visible; }
+.scale__fill { fill: var(--thread); }
+.scale__frame { fill: none; stroke: var(--ink); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.scale__ticks line { stroke: var(--ink); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.scale__cap { font: 400 13px/1.4 var(--sans); color: var(--ink-2); }
+
+.btn-start { position: relative; padding: 15px 34px 16px; font: 500 16px/1 var(--sans); color: var(--snow); background: var(--ink); border-radius: 999px; box-shadow: 0 1px 0 var(--thread-dk), 0 10px 24px -14px rgba(30, 44, 64, .7); }
+.btn-start:active { transform: translateY(1px); }
+
+/* ---------- путь ---------- */
+.hud { position: absolute; left: 20px; right: 20px; top: calc(var(--safe-t) + 18px); display: flex; align-items: center; gap: 14px; opacity: 0; pointer-events: none; }
+.hud__km { font: 400 15px/1 var(--serif); font-variant-numeric: lining-nums tabular-nums; color: var(--ink); white-space: nowrap; text-shadow: 0 0 6px var(--snow); }
+.hud__km span { font-size: 20px; }
+.hud__bar { position: relative; flex: 1; height: 5px; border: 1px solid var(--ink); background: var(--snow); }
+.hud__bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--thread); }
+
+.card { position: absolute; left: 12px; right: 12px; bottom: calc(var(--safe-b) + 12px); opacity: 0; transform: translateY(24px); pointer-events: none; }
+.card__inner { margin: 0 auto; max-width: 440px; background: var(--snow); border: 1px solid var(--ink); outline: 1px solid var(--ink); outline-offset: -5px; padding: 20px 22px 16px; text-align: center; box-shadow: 0 18px 40px -26px rgba(30, 44, 64, .55); }
+.card__month { font: 500 13px/1 var(--sans); color: var(--thread-dk); letter-spacing: .02em; }
+.card__name { margin-top: 10px; font: italic 400 27px/1.12 var(--serif); color: var(--ink); min-height: 2.24em; display: flex; align-items: center; justify-content: center; text-wrap: balance; }
+.card__nav { margin-top: 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.card__count { margin-top: 8px; font: 400 12px/1 var(--sans); color: var(--ink-2); }
+.navbtn { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; flex: none; }
+.navbtn svg { width: 22px; height: 22px; fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.navbtn:disabled svg { stroke: var(--ink-4); }
+.knots { list-style: none; display: flex; align-items: center; justify-content: center; gap: 0; flex: 1; }
+.knots li { flex: 1; min-width: 0; display: grid; place-items: center; height: 28px; position: relative; max-width: 22px; }
+.knots li::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--ink-4); }
+.knots li.is-passed::before { background: var(--thread); }
+.knots li:first-child::before { left: 50%; }
+.knots li:last-child::before { right: 50%; }
+.knots button { position: relative; width: 100%; height: 28px; display: grid; place-items: center; }
+.knots button::after { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--snow); border: 1.2px solid var(--thread); transition: transform .3s, background .3s; }
+.knots li.is-passed button::after { background: var(--thread); }
+.knots li.is-current button::after { transform: scale(1.5); }
+.knots li.is-fog button::after { border-color: var(--ink-3); }
+.knots li.is-fog.is-passed button::after { background: var(--ink-3); }
+
+.btn-overview { position: absolute; right: 12px; top: calc(var(--safe-t) + 44px); width: 44px; height: 44px; display: grid; place-items: center; opacity: 0; pointer-events: none; }
+.btn-overview svg { width: 22px; height: 22px; fill: none; stroke: var(--ink); stroke-width: 1.4; stroke-linejoin: round; }
+
+#app.is-travel .card, #app.is-travel .hud, #app.is-travel .btn-overview { pointer-events: auto; }
+#app.is-travel .intro, #app.is-travel .legend { pointer-events: none; }
+#app.is-travel .legend .btn-start { pointer-events: none; }
+
+@media (min-width: 760px) {
+  .card { left: auto; right: 28px; bottom: 28px; width: 400px; }
+  .hud { left: 28px; right: auto; width: 360px; top: 28px; }
+  .btn-overview { right: 28px; top: 22px; }
+}
+
+/* ---------- маркеры ---------- */
+.lb-city::before { content: ""; position: absolute; left: -3px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; border: 1px solid var(--ink); background: var(--snow); }
+.lb-city.r2::before { width: 8px; height: 8px; margin-top: -4px; left: -4px; background: var(--ink); }
+.mk-end { width: 16px; height: 16px; border-radius: 50%; border: 1.4px solid var(--ink); background: var(--snow); display: grid; place-items: center; }
+.mk-end::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--ink); }
+.mk-stop { pointer-events: auto; width: 30px; height: 30px; display: grid; place-items: center; transition: opacity .5s; }
+.mk-stop::after { content: ""; grid-area: 1/1; width: 11px; height: 11px; border-radius: 50%; background: var(--snow); border: 1.6px solid var(--thread); transition: background .35s, transform .35s; }
+.mk-stop i { grid-area: 1/1; width: 11px; height: 11px; border-radius: 50%; border: 1px solid var(--thread); opacity: 0; }
+.mk-stop.is-passed::after { background: var(--thread); }
+.mk-stop.is-current::after { transform: scale(1.35); box-shadow: 0 0 0 3px var(--snow); }
+.mk-stop.is-fog::after { border-color: var(--ink-3); }
+.mk-stop.is-fog.is-passed::after { background: var(--ink-3); }
+#app.is-overview .mk-stop { pointer-events: none; }
+#app.is-overview .mk-stop::after { width: 6px; height: 6px; border-width: 1.2px; }
