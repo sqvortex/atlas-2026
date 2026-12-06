@@ -16,7 +16,9 @@
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
-html, body { height: 100%; background: var(--snow); color: var(--ink); overflow: hidden; }
+html, body { height: 100%; background: var(--snow); color: var(--ink); overflow: hidden; overscroll-behavior: none; }
+/* страница не ездит ни вниз (окно Telegram), ни вбок: тело закреплено, жесты остаются у сайта */
+body { position: fixed; inset: 0; width: 100%; touch-action: none; }
 body { font-family: var(--sans); -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 :focus-visible { outline: 2px solid var(--thread); outline-offset: 3px; }
@@ -89,6 +91,9 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 
 /* ---------- путь ---------- */
 .hud { position: absolute; left: 20px; right: 20px; top: calc(var(--safe-t) + 18px); display: flex; align-items: center; gap: 14px; opacity: 0; pointer-events: none; }
+/* подложка цвета бумаги: счётчик не налезает на подписи городов под ним */
+.hud { isolation: isolate; }
+.hud::before { content: ""; position: absolute; z-index: -1; left: -10px; right: -10px; top: -9px; bottom: -9px; border-radius: 10px; background: rgba(238, 242, 241, .94); box-shadow: 0 0 10px 8px rgba(238, 242, 241, .9); }
 .hud__km { font: 400 15px/1 var(--serif); font-variant-numeric: lining-nums tabular-nums; color: var(--ink); white-space: nowrap; text-shadow: 0 0 6px var(--snow); }
 .hud__km span { font-size: 20px; }
 .hud__bar { position: relative; flex: 1; height: 5px; border: 1px solid var(--ink); background: var(--snow); }

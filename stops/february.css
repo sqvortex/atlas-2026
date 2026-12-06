@@ -6,4 +6,4 @@
 .fe__date b { color: #E0566C; font-weight: 500; }
 .fe__time { margin-top: 10px; font: 400 60px/.9 var(--serif); font-variant-numeric: lining-nums tabular-nums; letter-spacing: -.02em; }
 .fe__pre { margin: 18px auto 0; max-width: 30ch; font: italic 400 17px/1.4 var(--serif); color: rgba(247, 249, 248, .78); text-wrap: balance; }
-.fe__hint { position: absolute; z-index: 3; left: 0; right: 0; margin: 0 auto; width: max-content; bottom: calc(var(--safe-b) + 34px); padding: 12px 20px; font: 500 15px/1 var(--sans); color: #1E2C40; background: rgba(238, 242, 241, .92); border: 1px solid #1E2C40; border-radius: 999px; white-space: nowrap; pointer-events: none; opacity: 0; }
+.fe__hint { position: absolute; z-index: 3; left: 0; right: 0; margin: 0 auto; width: max-content; bottom: calc(var(--safe-b) + 34px); padding: 11px 20px 12px; font: italic 400 17px/1 var(--serif); color: #1E2C40; background: rgba(238, 242, 241, .92); border: 1px solid #1E2C40; border-radius: 999px; white-space: nowrap; pointer-events: none; opacity: 0; }

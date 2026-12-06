@@ -56,7 +56,7 @@
 
   // сцена 1: набор её сообщения
   function typing(el, sh) {
-    const rows = ['йцукенгшщзх', 'фывапролджэ', 'ячсмитьбю'];
+    const rows = ['йцукенгшщзхъ', 'фывапролджэ', 'ячсмитьбю'];
     const key = (ch, cls = '') => `<button class="dec__k${cls}" type="button" tabindex="-1">${ch}</button>`;
     el.innerHTML = `<div class="dec">
       <p class="dec__date">19 декабря 2025<span class="dot"> ·</span> <b>до этого дня — пусто</b></p>
@@ -245,14 +245,12 @@
       }
       at(() => { if (!done && prog < 8) sh.showNext(); }, 25000); // запасной выход, если палец не попадает
     }
-    let shift = 0;
-    const slide = (x) => { shift = x; utils.set([page, trace], { translateX: x }); };
+    const shift = 0;
     function setProg(i, fingerX) {
       prog = i; const s = pts[i][2];
       render();
-      // во второй половине нити экран едет за пальцем
+      // экран не ездит за пальцем (текст обрезался слева): сцена целиком уезжает влево только в конце нити
       const f = s / total;
-      if (f > .45) slide(-Math.max(0, (f - .45) / .55) * W * .55);
       if (f > .93) finish();
     }
     let tracking = false;
@@ -436,6 +434,7 @@
     }
     const loopFn = (now) => { render(now); raf = requestAnimationFrame(loopFn); };
     return {
+      theme: 'night',
       enter() {
         window.THREAD && THREAD.yieldScene();   // своя нить сцены: общая игла уходит под бумагу
         sh.root.classList.remove('on-photo'); sh.root.classList.add('is-night'); sh.snow.set(0.45, false);

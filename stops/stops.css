@@ -105,7 +105,7 @@
 .final { display: flex; flex-direction: column; justify-content: center; min-height: 100%; max-width: 440px; margin: 0 auto; }
 .final__line { font: 400 clamp(36px, 11vw, 54px)/1.04 var(--serif); letter-spacing: -.01em; }
 .final__line + .final__line { margin-top: 10px; font-style: italic; color: var(--thread); }
-.final__note { margin-top: 30px; font: 400 14px/1.5 var(--sans); color: var(--ink-2); }
+.final__note { margin-top: 30px; font: italic 400 17px/1.45 var(--serif); color: var(--ink-2); }
 
 .card__open { margin-top: 12px; padding: 11px 22px 12px; font: 500 14px/1 var(--sans); color: var(--snow); background: var(--thread); border-radius: 999px; }
 .card__open[hidden] { display: none; }
@@ -119,6 +119,8 @@
 @property --thread { syntax: '<color>'; inherits: true; initial-value: #B0213A; }
 @property --thread-dk { syntax: '<color>'; inherits: true; initial-value: #7C1428; }
 .stop { transition: --snow 3.2s ease-in-out, --ink 3.2s ease-in-out, --ink-2 3.2s, --ink-3 3.2s, --ink-4 3.2s, --thread 3.2s, --thread-dk 3.2s; }
+/* смена сцен (kit.js swap): лист перекрашивается быстро, пока на нём нет текста; медленный рассвет внутри сцены остаётся */
+.stop.is-swap { transition: --snow .42s ease-out, --ink .42s ease-out, --ink-2 .42s, --ink-3 .42s, --ink-4 .42s, --thread .42s, --thread-dk .42s, background-color .42s ease-out; }
 .stop.is-night { --snow: #16213A; --ink: #E8EDF0; --ink-2: #A7B4C4; --ink-3: #66788F; --ink-4: #34445E; --thread: #E25A6F; --thread-dk: #F29AA7; }
 .stop.is-night .stop__grain { opacity: .18; mix-blend-mode: screen; }
 .stop.is-night .btn-next { box-shadow: 0 1px 0 var(--thread), 0 10px 24px -14px rgba(0, 0, 0, .8); }

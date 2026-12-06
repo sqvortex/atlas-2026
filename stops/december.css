@@ -10,7 +10,7 @@
 .dec__ghost { fill: none; stroke: var(--ink-2); stroke-linecap: round; stroke-linejoin: round; }
 .dec__cap { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; font: italic 400 15px/1.35 var(--serif); color: var(--ink-2); }
 
-.dec__hint { text-align: center; margin: 0 16px 8px; font: 400 13px/1.3 var(--sans); color: var(--ink-2); }
+.dec__hint { text-align: center; margin: 0 16px 8px; height: 1.35em; flex: none; font: italic 400 clamp(13px, 3.8vw, 15px)/1.35 var(--serif); color: var(--ink-2); white-space: nowrap; }
 .dec__draft { position: relative; margin: 0 14px 10px; padding: 12px 58px 13px 16px; background: #F7F9F8; border: 1px solid var(--ink-4); border-radius: 18px 18px 18px 6px; box-shadow: 0 10px 26px -18px rgba(30, 44, 64, .55); }
 .dec__who { font: 500 11px/1 var(--sans); color: var(--thread-dk); letter-spacing: .06em; text-transform: uppercase; }
 .dec__txt { margin-top: 7px; font: 400 18px/1.38 var(--serif); min-height: 50px; }
@@ -21,12 +21,13 @@
 .dec__send svg { width: 16px; height: 16px; fill: none; stroke: var(--snow); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .dec__send.is-ready { background: var(--thread); box-shadow: 0 0 0 0 rgba(176, 33, 58, .5); }
 
-.dec__kb { padding: 9px 4px calc(var(--safe-b) + 12px); background: var(--snow-2); border-top: 1px solid var(--ink-4); touch-action: manipulation; }
-.dec__row { display: flex; justify-content: center; gap: 5px; margin-top: 7px; }
+.dec__kb { padding: 9px 3px calc(var(--safe-b) + 12px); background: var(--snow-2); border-top: 1px solid var(--ink-4); touch-action: manipulation; }
+.dec__row { display: flex; justify-content: center; gap: 4px; margin-top: 7px; }
 .dec__row:first-child { margin-top: 0; }
-.dec__k { flex: 0 0 calc((100% - 50px) / 11); height: 42px; display: grid; place-items: center; padding: 0; background: #F7F9F8; border: 1px solid var(--ink-4); border-bottom-color: var(--ink-3); border-radius: 6px; font: 400 19px/1 var(--serif); color: var(--ink); touch-action: manipulation; }
+/* 12 клавиш в верхнем ряду (с «ъ»): ряды помещаются целиком, ⌫ не обрезается */
+.dec__k { flex: 0 0 calc((100% - 44px) / 12); height: 42px; display: grid; place-items: center; padding: 0; background: #F7F9F8; border: 1px solid var(--ink-4); border-bottom-color: var(--ink-3); border-radius: 6px; font: 400 19px/1 var(--serif); color: var(--ink); touch-action: manipulation; }
 .dec__k.is-on { background: var(--thread); border-color: var(--thread-dk); color: var(--snow); transform: translateY(1px); }
-.dec__k--wide { flex-basis: calc((100% - 50px) / 11 * 1.5); font: 500 12px/1 var(--sans); color: var(--ink-2); }
+.dec__k--wide { flex-basis: calc((100% - 44px) / 12 * 1.5); font: 500 12px/1 var(--sans); color: var(--ink-2); }
 .dec__k--space { flex: 0 0 52%; font: italic 400 13px/1 var(--serif); color: var(--ink-3); }
 
 /* ответ звездой */

@@ -14,18 +14,12 @@
 
     function go(i) {
       if (cur && cur.leave) cur.leave();
-      const prevEl = sh.scenesEl.querySelector('.scene.is-active');
+      const prevEl = sh.scenesEl.querySelector('.scene.is-active'), prev = cur;
       sh.hideNext(); idx = i; sh.step(i);
       const el = document.createElement('div'); el.className = 'scene';
       sh.scenesEl.appendChild(el);
       cur = scenes[i](el, sh);
-      const show = () => {
-        el.classList.add('is-active');
-        animate(el, { opacity: [0, 1], duration: K.REDUCE ? 0 : 600, ease: 'outQuad' });
-        cur.enter && cur.enter();
-      };
-      if (prevEl) animate(prevEl, { opacity: [1, 0], duration: K.REDUCE ? 0 : 350, ease: 'inQuad', onComplete: () => { prevEl.remove(); show(); } });
-      else show();
+      K.swap(sh, prevEl, prev, cur, el);   // фон листа меняется до появления сцены, без серого перехода
     }
     sh.next.addEventListener('click', () => { if (idx < scenes.length - 1) go(idx + 1); else sh.close(); });
     go(0);
@@ -200,12 +194,16 @@
     function finish() {
       if (done) return; done = true; root.classList.add('is-done'); sh.snow.set(0.25, false);
       animate(el.querySelector('.jm__head'), { opacity: 0, duration: K.REDUCE ? 0 : 1200, ease: 'inOutSine' });
-      setHint('');
+      // коробок не тает на месте (оставался серый прямоугольник), а уезжает вниз за край
+      animate(hint, { opacity: 0, translateY: 6, duration: K.REDUCE ? 0 : 300, ease: 'inQuad' });
+      animate(box, { translateY: [0, 120], rotate: [0, -4], opacity: [1, 0], duration: K.REDUCE ? 0 : 650, ease: 'inCubic' });
       playPending = true; msgs[0].voice.play();
       later(() => {
+        // карточка сразу в своём цвете: короткое проявление и выезд снизу, сообщения внутри — следом
         sheet.style.visibility = 'visible';
-        animate(sheet, { opacity: [0, 1], translateY: [30, 0], duration: K.REDUCE ? 0 : 700, ease: 'outCubic' });
-        K.reveal(msgs.map((m) => m.el), K.REDUCE ? 0 : 300, 600);
+        animate(sheet, { opacity: [0, 1], duration: K.REDUCE ? 0 : 160, ease: 'linear' });
+        animate(sheet, { translateY: [40, 0], duration: K.REDUCE ? 0 : 700, ease: 'outCubic' });
+        K.reveal(msgs.map((m) => m.el), K.REDUCE ? 0 : 250, 600);
       }, 1400);
       later(() => sh.showNext(), 3400);
     }
@@ -231,11 +229,14 @@
     const up = (e) => {
       if (e.pointerId !== pid) return; pid = null;
       if (done) { if (playPending) { playPending = false; msgs[0].voice.play(); } return; }
+      // жест отнял браузер (pointercancel) — это не она отпустила спичку: огонёк не гаснет, можно взять снова
+      if (e.type === 'pointercancel') return;
       blowOut();
     };
     root.addEventListener('pointerup', up); root.addEventListener('pointercancel', up);
     const onResize = () => { photo = null; };
     return {
+      bg: '#0F1724',
       enter() {
         window.THREAD && THREAD.yieldScene();   // своя нить сцены: общая игла уходит под бумагу
         sh.root.classList.add('on-photo'); sh.snow.set(0, false);
@@ -265,6 +266,7 @@
     msgs.forEach((m) => { thread.appendChild(m.el); });
     msgs[0].voice.onEnd = () => K.reveal([msgs[1].el], 300);
     return {
+      theme: 'night',
       enter() {
         sh.root.classList.remove('on-photo'); sh.root.classList.add('is-night'); sh.snow.set(0.18, false);
         const words = el.querySelectorAll('.quote__text span');
@@ -370,26 +372,32 @@
         g.addColorStop(0, 'rgba(0,0,0,.2)'); g.addColorStop(1, 'rgba(0,0,0,0)');
         fctx.fillStyle = g; fctx.fillRect(0, 0, W, H); fctx.globalCompositeOperation = 'source-over';
       } });
-      animate(el.querySelector('.jw__head'), { opacity: [1, 0.0], duration: K.REDUCE ? 0 : 1600, delay: K.REDUCE ? 0 : 1800, ease: 'inOutSine' });
+      if (!headGone) { headGone = true; animate(el.querySelector('.jw__head'), { opacity: 0, duration: K.REDUCE ? 0 : 500, ease: 'inOutSine' }); }
       msgs[0].voice.play();
+      // карточка выезжает, когда иней уже сошёл (а не поверх его остатков), и сразу непрозрачной
       K.later(() => {
         sheet.style.visibility = 'visible';
-        animate(sheet, { opacity: [0, 1], translateY: [30, 0], duration: K.REDUCE ? 0 : 700, ease: 'outCubic' });
-        K.reveal(msgs.map((m) => m.el), K.REDUCE ? 0 : 300, 900);
-      }, 1800);
-      K.later(() => sh.showNext(), 5200);
+        animate(sheet, { opacity: [0, 1], duration: K.REDUCE ? 0 : 160, ease: 'linear' });
+        animate(sheet, { translateY: [40, 0], duration: K.REDUCE ? 0 : 700, ease: 'outCubic' });
+        K.reveal(msgs.map((m) => m.el), K.REDUCE ? 0 : 250, 900);
+      }, 2500);
+      K.later(() => sh.showNext(), 5600);
     }
     const pos = (e) => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+    let headGone = false;
     root.addEventListener('pointerdown', (e) => {
       if (done || pid !== null || sheet.contains(e.target)) return;
       pid = e.pointerId; try { root.setPointerCapture(pid); } catch (_) {}
       last = null; const p = pos(e); gx = p.x; gy = p.y; melt(p.x, p.y, 54);
       animate(hint, { opacity: 0, duration: K.REDUCE ? 0 : 300 });
+      // тёмный заголовок «20:25» не остаётся поверх тёмного фото: уходит, как только она начала тереть стекло
+      if (!headGone) { headGone = true; animate(el.querySelector('.jw__head'), { opacity: 0, translateY: -8, duration: K.REDUCE ? 0 : 700, ease: 'inOutSine' }); }
     });
     root.addEventListener('pointermove', (e) => { if (e.pointerId !== pid || done) return; const p = pos(e); gx = p.x; gy = p.y; melt(p.x, p.y, 54); });
     const up = (e) => { if (e.pointerId !== pid) return; pid = null; last = null; if (!done) check(); };
     root.addEventListener('pointerup', up); root.addEventListener('pointercancel', up);
     return {
+      theme: 'day', bg: '#0F1724',
       enter() {
         sh.root.classList.remove('is-night'); sh.root.classList.remove('on-photo'); sh.snow.set(0, false); makeFrost(); raf = requestAnimationFrame(frame);
         animate(hint, { opacity: [0, 1], translateY: [8, 0], duration: 600, delay: 600, ease: 'outCubic' });
@@ -405,6 +413,7 @@
       <p class="jf__note">Огонёк из декабря дожил до января.</p><p class="jf__next">Нить идёт дальше, к февралю</p></div></div>`;
     const parts = el.querySelectorAll('.jf__text > *'); utils.set(parts, { opacity: 0 });
     return {
+      bg: '#0F1724',
       enter() {
         sh.root.classList.add('on-photo'); sh.snow.set(0.35, false);
         K.reveal(parts, 300, 800);

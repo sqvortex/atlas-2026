@@ -180,9 +180,12 @@
     if (!th) { ready(); return; }
     const nl = th.NL, top = S(CX, 0), bot = S(CX, EH), C = S(CX, CY);
     th.tipKnot(false);
-    // дугой сверху к верхнему краю, перегиб через край — и вниз по лицу конверта
+    // по правому полю вверх и по просвету между заголовком и конвертом к верхнему краю, перегиб через край —
+    // и вниз по лицу конверта. Заголовок «Тебе письмо» нить не перечёркивает.
     const f = th.tip;
-    const a1 = [[Math.min(W - 24, Math.max(f[0], top[0]) + 56), Math.min(f[1], top[1]) - 70], [top[0] + 20, top[1] - 58], [top[0], top[1] - 14], [top[0], top[1] + nl]];
+    const hb = head.getBoundingClientRect(), gapY = Math.min(top[1] - 10, Math.max(hb.bottom + 10, (hb.bottom + top[1]) / 2));
+    const mx = Math.max(f[0] + 18, Math.min(W - 18, E.x + EW * k + 22));
+    const a1 = [[mx, Math.max(gapY + 34, f[1] - 26)], [mx - 4, gapY + 12], [mx - 30, gapY], [top[0] + 34, gapY], [top[0] + 3, top[1] - 12], [top[0], top[1] + nl]];
     await th.moveAlong(a1, { dur: 1700, ease: 'inSine' });
     th.split();
     edge('top', true);
@@ -251,6 +254,11 @@
 
   // ---------- 2. Лиза помогает: каждый тап — нить протягивается на один виток ----------
   let busy = false, queued = 0;
+  const STUB = 38;                                     // кончик нити, который остаётся лежать у прокола
+  // кончик лежит на листе под конвертом (конверт потом наезжает на него)
+  const stubHost = document.createElement('div');
+  stubHost.style.cssText = 'position:absolute;inset:0;pointer-events:none';
+  root.insertBefore(stubHost, svgBack);
   async function pull() {
     if (phase !== 'idle') return;
     if (busy) { queued = Math.min(queued + 1, 2); return; }
@@ -262,11 +270,15 @@
       const d0 = [1000, 1200, 1700][stepAt] || 1200;
       if (stepAt === 0) { edge('top', false, 200); setTimeout(() => edge('bot', false, 220), D(d0 * 0.75)); }
       if (stepAt === 1) { edge('left', false, 200); setTimeout(() => edge('right', false, 220), D(d0 * 0.75)); }
-      await th.pullTo(steps[stepAt], { dur: [1000, 1200, 1700][stepAt] || 1200, ease: 'inOutSine' });
+      // клубок протягивается не целиком: из прокола под конвертом остаётся кончик нити, общая нить не пропадает.
+      // Конверт потом съезжает на него, а из-под конверта ниточка выходит уже к «В путь»
+      const lastStep = stepAt === steps.length - 1;
+      const to = lastStep ? Math.max(stepAt ? steps[stepAt - 1] : 0, steps[stepAt] - STUB) : steps[stepAt];
+      await th.pullTo(to, { dur: [1000, 1200, 1700][stepAt] || 1200, ease: 'inOutSine' });
       stepAt++;
     } else stepAt = steps.length;
     busy = false;
-    if (stepAt >= steps.length) { if (th) th.clear(); lastKnot = hole ? hole.slice() : null; queued = 0; finishUnwind(); return; }
+    if (stepAt >= steps.length) { if (th) { th.commit(stubHost); th.clear(); } lastKnot = hole ? hole.slice() : null; queued = 0; finishUnwind(); return; }
     if (queued) { queued--; pull(); }
   }
   root.addEventListener('pointerdown', (e) => { if (phase === 'idle') { e.preventDefault(); pull(); } });
@@ -338,7 +350,7 @@
     });
     card.setAttribute('aria-hidden', 'false');
     placeCard(1, cardFinal.top, cardFinal.left);
-    animate(card.querySelectorAll('.in-hi, .in-tx, .in-voice'), { opacity: [0, 1], translateY: [8, 0], duration: D(700), delay: stagger(D(160)), ease: 'outCubic' });
+    // текст выезжает вместе с карточкой; второй раз его не проявляем (раньше он гас и мигал, карточка подпрыгивала)
     placeGo();
     go.hidden = false;
     animate(go, { opacity: [0, 1], translateY: [10, 0], duration: D(700), delay: D(500), ease: 'outCubic' });
@@ -414,11 +426,17 @@
     if (introVoice) introVoice.pause();
     animate(go, { opacity: 0, scale: .96, duration: D(300) });
     remember();
-    // лист с письмом улетает вверх, а сверху по левому краю падает ниточка (stops/guide.js) и ведёт к «Начать путь»
-    gateResolve();           // титул карты проявляется под улетающим листом
+    // письмо уходит само, без сдвига страницы: карточка ныряет в конверт, конверт чуть приподнимается и тает,
+    // лист растворяется, под ним проявляется титул карты; ниточку дальше ведёт игла (stops/guide.js)
+    gateResolve();
     if (window.GUIDE) window.GUIDE.adopt(knotPos);
-    root.style.boxShadow = '0 30px 60px -24px rgba(30, 44, 64, .45)';
-    await play(root, { translateY: [0, -H - 80], duration: D(1400), delay: D(150), ease: 'inOutCubic' });
+    const env = [svgBack, svgFront, stubHost, ...root.querySelectorAll(':scope > svg.th-paper')];
+    const o = { t: 0 }, top0 = cardFinal ? cardFinal.top : 0;
+    if (cardFinal) animate(o, { t: 1, duration: D(520), ease: 'inCubic', onUpdate: () => placeCard(1, top0 + o.t * card.offsetHeight * 0.55, cardFinal.left) });
+    animate(env, { opacity: 0, translateY: -14, duration: D(700), delay: D(260), ease: 'inQuad' });
+    animate(card, { opacity: 0, duration: D(600), delay: D(260), ease: 'inQuad' });
+    animate([head, hint, coords], { opacity: 0, duration: D(400), ease: 'inQuad' });
+    await play(root, { opacity: [1, 0], duration: D(700), delay: D(420), ease: 'inOutQuad' });
     alive = false; root.remove();
   });
   // кончик нитки на экране (с учётом улетающего листа): отсюда общая игла (stops/thread.js) ведёт её дальше

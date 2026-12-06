@@ -14,14 +14,12 @@
     let idx = -1, cur = null;
     function go(i) {
       if (cur && cur.leave) cur.leave();
-      const prevEl = sh.scenesEl.querySelector('.scene.is-active');
+      const prevEl = sh.scenesEl.querySelector('.scene.is-active'), prev = cur;
       sh.hideNext(); idx = i; sh.step(i);
       const el = document.createElement('div'); el.className = 'scene';
       sh.scenesEl.appendChild(el);
       cur = scenes[i](el, sh);
-      const show = () => { el.classList.add('is-active'); animate(el, { opacity: [0, 1], duration: K.REDUCE ? 0 : 600, ease: 'outQuad' }); cur.enter && cur.enter(); };
-      if (prevEl) animate(prevEl, { opacity: [1, 0], duration: K.REDUCE ? 0 : 350, ease: 'inQuad', onComplete: () => { prevEl.remove(); show(); } });
-      else show();
+      K.swap(sh, prevEl, prev, cur, el);   // фон листа меняется до появления сцены, без серого перехода
     }
     sh.next.addEventListener('click', () => { if (idx < scenes.length - 1) go(idx + 1); else sh.close(); });
     go(0);
@@ -37,7 +35,7 @@
       <p class="cover__lead">Ты написала, что не хочешь терять общение. Мы проговорили почти до пяти утра, и под конец я написал тебе длинное сообщение.</p>
     </div></div>`;
     const parts = el.querySelectorAll('.cover > *'); utils.set(parts, { opacity: 0 });
-    return { enter() { sh.snow.set(0.35, false); K.reveal(parts, 150, 260); setTimeout(() => sh.showNext(), K.REDUCE ? 0 : 1800); } };
+    return { theme: 'night', enter() { sh.snow.set(0.35, false); K.reveal(parts, 150, 260); setTimeout(() => sh.showNext(), K.REDUCE ? 0 : 1800); } };
   }
 
   // ---------- 2. её голосовые ----------
@@ -51,6 +49,7 @@
     msgs.forEach((m) => thread.appendChild(m.el));
     msgs[0].voice.onEnd = () => msgs[1].voice.play();
     return {
+      theme: 'night',
       enter() { sh.root.classList.remove('on-photo'); sh.snow.set(0.2, false); K.reveal([el.querySelector('.quote__time'), ...msgs.map((m) => m.el)], 200, 700); setTimeout(() => sh.showNext(), K.REDUCE ? 0 : 2200); },
       leave() { K.stopAllVoices(); },
     };
@@ -242,6 +241,7 @@
     root.addEventListener('pointerup', up); root.addEventListener('pointercancel', up);
     const onResize = () => { if (ready) build(); };
     return {
+      bg: '#0F1724',
       enter() {
         window.THREAD && THREAD.yieldScene();   // своя нить сцены: общая игла уходит под бумагу
         sh.root.classList.add('on-photo'); sh.snow.set(0, false);

@@ -16,3 +16,11 @@ body.has-bgm .btn-overview { top: calc(var(--safe-t) + 58px); }
   body.has-bgm .hud { right: auto; }
   body.has-bgm .btn-overview { top: 22px; right: 60px; }
 }
+
+/* на тёмных сценах и фото (ночь, метель, стекло) нота светлая, с мягкой тенью — её видно */
+.bgm svg { transition: stroke .4s, filter .4s; }
+body:has(.stop.is-night) .bgm svg, body:has(.stop.on-photo) .bgm svg { stroke: #F2F5F4; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .55)); }
+body:has(.stop.is-night) .bgm .bgm__head, body:has(.stop.on-photo) .bgm .bgm__head { fill: #F2F5F4; }
+body:has(.stop.is-night) .bgm.is-off .bgm__note, body:has(.stop.is-night) .bgm.is-off .bgm__beam,
+body:has(.stop.on-photo) .bgm.is-off .bgm__note, body:has(.stop.on-photo) .bgm.is-off .bgm__beam { stroke: rgba(242, 245, 244, .6); }
+body:has(.stop.is-night) .bgm.is-off .bgm__head, body:has(.stop.on-photo) .bgm.is-off .bgm__head { fill: rgba(242, 245, 244, .6); }

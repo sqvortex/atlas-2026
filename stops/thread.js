@@ -285,8 +285,14 @@
     pts.push([x + 26, b[1] - 3], [b[0] - 40, b[1]], b);
     return pts;
   }
+  // игла выходит у левого поля и делает короткий стежок вниз: из прокола виден хвостик нити, она не «висит без нити»
+  async function standby(sh) {
+    const p = topPt(sh);
+    await emerge(p, [0, 1]);
+    await moveAlong([[p[0], p[1] + NL + 24]], { dur: 520, ease: 'outSine' });
+  }
   async function comeUp(sh) {
-    if (!st.shown) await emerge(topPt(sh), [0, 1]);
+    if (!st.shown) await standby(sh);
     await moveAlong(toBtn(sh), { dur: 1400 });
   }
   const activeScene = (sh) => sh.scenesEl.querySelector('.scene.is-active') || sh.scenesEl.lastElementChild || sh.root;
@@ -303,22 +309,16 @@
 
     queue(async () => {
       if (origin) {
-        // игла карты (та же самая) впивается в карту, пока проявляется лист остановки
+        // игла карты (та же самая) впивается в карту, пока проявляется лист остановки,
+        // и под бумагой уходит к левому полю: поперёк заголовка остановки она больше не идёт
         placeAt(origin.tip, origin.u);
         await dive({ dur: 320 });
         clear();
-        await wait(140);
-        // и выходит на листе в той же точке, бежит к левому полю под шапкой и уходит туда, нить протягивается следом
-        const hole = origin.tip, m = topPt(sh);
-        const mid = [(hole[0] + m[0]) / 2, (hole[1] + m[1]) / 2 - 18];
-        await emerge(hole, norm(mid[0] - hole[0], mid[1] - hole[1]));
-        await moveAlong([mid, m], { dur: 850 });
-        await dive({ dur: 260 });
-        await pullThrough({ dur: 440 });
+        await wait(260);
       }
       if (s.yielded) return;
-      await emerge(topPt(sh), [0, 1]);
-      if (s.wantBtn) { await moveAlong(toBtn(sh), { dur: 1400 }); s.atBtn = true; }
+      await standby(sh);
+      if (s.wantBtn && !s.yielded) { await moveAlong(toBtn(sh), { dur: 1400 }); s.atBtn = true; }
     });
 
     const show = sh.showNext;
@@ -340,7 +340,7 @@
       const g0 = gen;
       setTimeout(() => queue(async () => {
         if (g0 !== gen || s.yielded || s.closing || st.shown) return;
-        await emerge(topPt(sh), [0, 1]);
+        await standby(sh);
         if (s.wantBtn && !s.atBtn) { await moveAlong(toBtn(sh), { dur: 1400 }); s.atBtn = true; }
       }), D(620));
     }, true);

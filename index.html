@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#EEF2F1">
 <title>Путь друг к другу</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%23EEF2F1'/><g transform='rotate(0 50 50)'><path d='M50 50L44.5 38L50 10L55.5 38Z' fill='%23B0213A'/><path d='M50 10L55.5 38L50 50Z' fill='%23000' opacity='.18'/><path d='M50 26l-8-6M50 26l8-6' stroke='%23B0213A' stroke-width='3' stroke-linecap='round'/></g><g transform='rotate(60 50 50)'><path d='M50 50L44.5 38L50 10L55.5 38Z' fill='%231E2C40'/><path d='M50 10L55.5 38L50 50Z' fill='%23000' opacity='.18'/><path d='M50 26l-8-6M50 26l8-6' stroke='%231E2C40' stroke-width='3' stroke-linecap='round'/></g><g transform='rotate(120 50 50)'><path d='M50 50L44.5 38L50 10L55.5 38Z' fill='%231E2C40'/><path d='M50 10L55.5 38L50 50Z' fill='%23000' opacity='.18'/><path d='M50 26l-8-6M50 26l8-6' stroke='%231E2C40' stroke-width='3' stroke-linecap='round'/></g><g transform='rotate(180 50 50)'><path d='M50 50L44.5 38L50 10L55.5 38Z' fill='%231E2C40'/><path d='M50 10L55.5 38L50 50Z' fill='%23000' opacity='.18'/><path d='M50 26l-8-6M50 26l8-6' stroke='%231E2C40' stroke-width='3' stroke-linecap='round'/></g><g transform='rotate(240 50 50)'><path d='M50 50L44.5 38L50 10L55.5 38Z' fill='%231E2C40'/><path d='M50 10L55.5 38L50 50Z' fill='%23000' opacity='.18'/><path d='M50 26l-8-6M50 26l8-6' stroke='%231E2C40' stroke-width='3' stroke-linecap='round'/></g><g transform='rotate(300 50 50)'><path d='M50 50L44.5 38L50 10L55.5 38Z' fill='%231E2C40'/><path d='M50 10L55.5 38L50 50Z' fill='%23000' opacity='.18'/><path d='M50 26l-8-6M50 26l8-6' stroke='%231E2C40' stroke-width='3' stroke-linecap='round'/></g><circle cx='50' cy='50' r='5' fill='%23EEF2F1' stroke='%231E2C40' stroke-width='2.5'/></svg>">
@@ -25,6 +25,35 @@
      Перед отправкой Лизе убрать эту строку, тогда сайт снова будет помнить вход. -->
 <script>try{['liza.unlocked','liza.intro','liza.fork','liza.music'].forEach((k)=>localStorage.removeItem(k))}catch(e){}</script>
 <script>try{if(localStorage.getItem('liza.unlocked')==='1'&&!/[?&]lock(=|&|$)/.test(location.search))document.documentElement.classList.add('unlocked')}catch(e){}</script>
+<!-- Жесты Лизы остаются на сайте: браузер Telegram не тянет окно вниз, не сворачивает его и не сдвигает страницу.
+     Листаются только блоки со своей прокруткой (длинное письмо), и только пока им есть куда листать. -->
+<script>
+(() => {
+  const opt = { passive: false };
+  const canScroll = (n, dy) => {
+    for (; n && n.nodeType === 1 && n !== document.body; n = n.parentElement) {
+      const oy = getComputedStyle(n).overflowY;
+      if ((oy === 'auto' || oy === 'scroll') && n.scrollHeight > n.clientHeight + 1) {
+        if (dy > 0) { if (n.scrollTop > 0) return true; }
+        else if (dy < 0) { if (n.scrollTop + n.clientHeight < n.scrollHeight - 1) return true; }
+        else return true;
+      }
+    }
+    return false;
+  };
+  let py = 0;
+  document.addEventListener('touchstart', (e) => { if (e.touches.length > 1) { e.preventDefault(); return; } py = e.touches[0].clientY; }, opt);
+  document.addEventListener('touchmove', (e) => {
+    if (e.touches.length > 1) { e.preventDefault(); return; }
+    const y = e.touches[0].clientY, dy = y - py; py = y;
+    if (!canScroll(e.target, dy)) e.preventDefault();
+  }, opt);
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach((n) => document.addEventListener(n, (e) => e.preventDefault(), opt));
+  // если сайт откроют как мини-приложение Telegram: развернуть и отключить закрытие свайпом вниз
+  const tg = window.Telegram && window.Telegram.WebApp;
+  if (tg) { try { if (tg.expand) tg.expand(); if (tg.disableVerticalSwipes) tg.disableVerticalSwipes(); } catch (e) { /* старая версия Telegram */ } }
+})();
+</script>
 </head>
 <body>
 <!-- Вход по слову: замёрзший компас ищет её (stops/lock.js) -->

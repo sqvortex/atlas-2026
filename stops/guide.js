@@ -17,13 +17,30 @@
 
   // ---------- 1. игла выходит из узелка и ведёт нить к кнопке ----------
   // Нить идёт только по свободному полю у края экрана: не перечёркивает подписи, шкалу и кнопку, без петель.
+  // надписи титула и легенды: нить их не перечёркивает (ни узелком, ни стежком)
+  function obstacles() {
+    return ['.intro__title', '.intro__sub', '.scale__num', '.scale__bar', '.scale__cap']
+      .map((q) => document.querySelector(q)).filter(Boolean)
+      .map((n) => n.getBoundingClientRect()).filter((r) => r.width > 0)
+      .map((r) => ({ l: r.left - 12, t: r.top - 10, r: r.right + 12, b: r.bottom + 10 }));
+  }
+  const inside = (p, o) => p[0] > o.l && p[0] < o.r && p[1] > o.t && p[1] < o.b;
   async function adopt(anchorFn) {
     if (!T() || !btn()) return;
     active = true; phase = 'fall';
     const W = innerWidth, H = innerHeight;
-    T().setTheme(''); T().clear();
     const k = anchorFn ? anchorFn() : [W * 0.5, H - 60];
+    // лист с письмом сначала почти растворяется, и только потом нитка ложится на карту
+    await new Promise((res) => setTimeout(res, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 420));
+    T().setTheme(''); T().clear();
     const k0 = [Math.min(W - 30, Math.max(30, k[0])), Math.min(H - 46, Math.max(60, k[1]))];
+    // кончик нитки упал на подпись — сдвигаем его на поле рядом с ней, к ближнему краю экрана
+    const obs = obstacles();
+    for (const o of obs) {
+      if (!inside(k0, o)) continue;
+      const toLeft = k0[0] - o.l < o.r - k0[0];
+      k0[0] = toLeft ? Math.max(18, o.l - 4) : Math.min(W - 18, o.r + 4);
+    }
     const rb = btn().getBoundingClientRect();
     side = k0[0] >= (rb.left + rb.right) / 2;      // к ближнему краю
     const r = restTip(side), sg = side ? 1 : -1;
@@ -32,7 +49,10 @@
     T().knot(k0); T().tipKnot(true);
     // к полю и вдоль него к кнопке, без возвратов назад (узелок может быть выше или ниже кнопки)
     const dy = r[1] - k0[1], vs = dy >= 0 ? 1 : -1;
-    const y1 = k0[1] + vs * Math.min(40, Math.max(14, Math.abs(dy) * 0.3));
+    let y1 = k0[1] + vs * Math.min(40, Math.max(14, Math.abs(dy) * 0.3));
+    // путь к полю не идёт по строке подписи: ровно по полю между строками
+    const xa = Math.min(k0[0], mx), xb = Math.max(k0[0], mx);
+    for (const o of obs) if (o.l < xb && o.r > xa && y1 > o.t && y1 < o.b) y1 = vs > 0 ? o.b + 2 : o.t - 2;
     const pts = [[mx - sg * 4, y1]];
     if (Math.abs(r[1] - y1) > 120) pts.push([mx, r[1] - vs * 70]);
     if (Math.abs(r[1] - y1) > 40) pts.push([mx - sg * 16, r[1] - vs * 12]);

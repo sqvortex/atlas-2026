@@ -476,7 +476,7 @@
     if (input.value.length > 16) input.value = input.value.slice(0, 16);
     render();
     const r = check(input.value);
-    if (r) { busy = true; input.readOnly = true; setTimeout(() => success(r === 'e'), D(420)); }
+    if (r) { busy = true; input.readOnly = true; setTimeout(() => success(r === 'e'), D(160)); }
   });
 
   function submit() {
@@ -491,11 +491,13 @@
 
   let blink;
   input.addEventListener('focus', () => {
+    // высота листа закреплена: если окно сжимается под клавиатуру, рисунок не масштабируется скачком
+    lock.style.height = H + 'px';
     lock.classList.add('is-focus');
     if (!blink) blink = animate(caret, { opacity: [1, 0.12], duration: 600, loop: true, alternate: true, ease: 'inOutSine', autoplay: false });
     utils.set(caret, { opacity: 1 }); if (!REDUCE) blink.play();
   });
-  input.addEventListener('blur', () => { lock.classList.remove('is-focus'); if (blink) blink.pause(); utils.set(caret, { opacity: 0 }); });
+  input.addEventListener('blur', () => { lock.classList.remove('is-focus'); if (!kb) lock.style.height = ''; if (blink) blink.pause(); utils.set(caret, { opacity: 0 }); });
 
   // неверно: стрелку сбивает, буквы осыпаются, без красных ошибок
   async function wrong() {
@@ -519,6 +521,15 @@
     animate(btn, { opacity: 0, duration: D(300) });
     if (!viaE) setMsg('');
     clearInterval(wander); idle = false;
+    // «котенок»: точки над «е» дошиваются сразу, вместе с подсказкой, пока тает лёд (раньше 2,5 с ничего не происходило)
+    if (viaE) {
+      const e = chs.find((s) => s.dataset.c === 'е' || s.dataset.c === 'Е');
+      if (e) {
+        const knots = [0, 1].map((k) => { const i = document.createElement('i'); i.className = `lk-knot lk-knot--${k}`; e.appendChild(i); return i; });
+        animate(knots, { scale: [0, 1], opacity: [0, 1], duration: D(520), delay: stagger(D(170), { start: D(120) }), ease: 'outBack(3)' });
+      }
+      setMsg('Через ё, котёнок');
+    }
     const T = B + 360 * Math.round((st.base - B) / 360);
     tremble(3, 500); warm(7);
     // лёд сходит весь, по стеклу бегут капли, стрелка освобождается и встаёт на её город
@@ -536,26 +547,20 @@
     animate(herDot, { scale: [1, 1.7, 1], duration: D(700), ease: 'outBack(3)' });
     animate(herLab, { translateY: [6, 0], opacity: [0.6, 1], duration: D(600), ease: 'outCubic' });
     animate(pulse, { r: [5, R * 0.3], opacity: [0.9, 0], duration: D(1200), ease: 'outCubic' });
-    if (viaE) {
-      const e = chs.find((s) => s.dataset.c === 'е' || s.dataset.c === 'Е');
-      if (e) {
-        const knots = [0, 1].map((k) => { const i = document.createElement('i'); i.className = `lk-knot lk-knot--${k}`; e.appendChild(i); return i; });
-        await play(knots, { scale: [0, 1], opacity: [0, 1], duration: D(520), delay: stagger(D(170)), ease: 'outBack(3)' });
-      }
-      setMsg('Через ё, котёнок');
-      await wait(1900);
-    } else {
-      await wait(1100);
-    }
+    await wait(viaE ? 1300 : 1100);
     // одна нить (stops/thread.js): из Нижнего на компасе выходит игла и уводит нить в нитку конверта
     sewOut();
     phase = 'open';
     lock.classList.add('is-open');
-    // компас уходит, лист растворяется, под ним карта
-    animate([head, word, foot], { opacity: 0, translateY: 10, duration: D(500), ease: 'inQuad' });
-    animate([svg, iceCv, labs, fx], { scale: 1.12, opacity: 0, duration: D(1300), delay: D(250), ease: 'inCubic' });
-    setTimeout(release, D(500));
-    await play(lock, { opacity: 0, duration: D(1100), delay: D(500), ease: 'inQuad' });
+    // сначала уходит компас: сжимается в её город, откуда вышла игла; только потом растворяется лист и виден конверт
+    // (раньше полупрозрачный компас долго лежал поверх конверта)
+    const nn = pt(NN);
+    [svg, labs, fx].forEach((n) => { n.style.transformOrigin = `${f(nn[0])}px ${f(nn[1])}px`; });
+    iceCv.style.transformOrigin = `${f(nn[0] - parseFloat(iceCv.style.left))}px ${f(nn[1] - parseFloat(iceCv.style.top))}px`;
+    animate([head, word, foot], { opacity: 0, translateY: 10, duration: D(420), ease: 'inQuad' });
+    animate([svg, iceCv, labs, fx], { scale: 0.55, opacity: 0, duration: D(650), ease: 'inCubic' });
+    setTimeout(release, D(600));
+    await play(lock, { opacity: 0, duration: D(700), delay: D(650), ease: 'inQuad' });
     lock.remove();
   }
 
@@ -591,14 +596,15 @@
   const go = async () => {
     layout(); setNeedle();
     animate([svg, labs], { opacity: [0, 1], scale: [0.94, 1], duration: D(900), ease: 'outCubic' });
+    // вопрос виден сразу, вместе с компасом: экран входа не пустой
+    animate(head, { opacity: [0, 1], translateY: [12, 0], duration: D(900), delay: D(150), ease: 'outCubic' });
     // мороз схватывает стекло от кромки к центру, стрелка вязнет и застывает
     await wait(350);
     goal = REST; idle = false;
     thawTo(0, 2600, 'outQuart');
     await moveTo(REST, 2600, 'outQuart');
     idle = true;
-    animate(head, { opacity: [0, 1], translateY: [12, 0], duration: D(900), ease: 'outCubic' });
-    animate(foot, { opacity: [0, 1], translateY: [8, 0], duration: D(700), delay: D(400), ease: 'outCubic' });
+    animate(foot, { opacity: [0, 1], translateY: [8, 0], duration: D(700), ease: 'outCubic' });
     phase = 'ready';
     startWander();
     if (matchMedia('(pointer: fine)').matches) input.focus({ preventScroll: true });
@@ -606,7 +612,8 @@
   (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(go);
 
   addEventListener('resize', () => {
-    if (phase !== 'ready' || busy || chs.length || kb) return;
+    // пока открыта клавиатура, окно Telegram сжимается: компас не перерисовываем рывком, его плавно ведёт fitKb
+    if (phase !== 'ready' || busy || chs.length || kb || document.activeElement === input) return;
     layout();
   });
 
@@ -648,6 +655,7 @@
       input.style.top = f(wTop) + 'px'; input.style.height = ww + 'px';
     } else {
       kb = false; lock.classList.remove('is-kb');
+      if (document.activeElement !== input) lock.style.height = '';
       const o = { duration: D(KB_MS), ease: 'outCubic' };
       animate([head, word, foot], { translateY: 0, ...o });
       animate(q, { scale: 1, ...o });

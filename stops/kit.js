@@ -133,11 +133,17 @@
         animate(next, { opacity: [0, 1], translateY: [10, 0], duration: REDUCE ? 0 : 500, ease: 'outCubic' });
       },
       hideNext() { next.classList.remove('is-on'); utils.set(next, { opacity: 0, translateY: 10 }); },
+      done: false,
       close() {
         stopAllVoices();
-        animate(root, { opacity: [1, 0], duration: REDUCE ? 0 : 450, ease: 'inQuad', onComplete: () => { snow.stop(); root.remove(); onClose && onClose(); } });
+        // сначала уходит сцена (текст, нить, снег), потом сам лист: карта не проступает сквозь текст
+        const inner = [scenesEl, root.querySelector('.stop__top'), root.querySelector('.stop__foot'), root.querySelector('.stop__snow'), ...root.querySelectorAll(':scope > svg.th-paper')];
+        animate(inner, { opacity: 0, duration: REDUCE ? 0 : 280, ease: 'inQuad' });
+        animate(root, { opacity: [1, 0], duration: REDUCE ? 0 : 380, delay: REDUCE ? 0 : 240, ease: 'inQuad', onComplete: () => { snow.stop(); root.remove(); onClose && onClose(shell.done); } });
       },
     };
+    // остановка пройдена до конца («Вернуться к карте» на последней сцене): карта сама поведёт дальше
+    next.addEventListener('click', () => { if (next.textContent === 'Вернуться к карте') shell.done = true; }, true);
     root.querySelector('.stop__close').addEventListener('click', () => shell.close());
     utils.set(root, { opacity: 0 });
     animate(root, { opacity: 1, duration: REDUCE ? 0 : 500, ease: 'outQuad' });
@@ -147,19 +153,46 @@
   }
 
 
+  // ---------- смена сцен без серого «ничего» ----------
+  // Сцена может заранее сказать, какой ей нужен лист: theme 'night' | 'day' и bg — свой тёмный фон под фото.
+  // Тогда фон листа меняется сразу и быстро, пока на экране нет текста, а новая сцена проявляется уже на готовом фоне.
+  // Между двумя тёмными сценами фон темнеет ещё под старой сценой, чтобы светлый лист не мелькал.
+  const lookKey = (r) => r.classList.contains('is-night') + '|' + r.style.backgroundColor;
+  function look(sh, c) {
+    const r = sh.root;
+    if (c.theme === 'night') r.classList.add('is-night'); else if (c.theme === 'day') r.classList.remove('is-night');
+    r.style.backgroundColor = c.bg || '';
+  }
+  const darkScene = (c) => !!c && (c.theme === 'night' || !!c.bg);
+  function swap(sh, prevEl, prev, cur, el) {
+    const r = sh.root;
+    // быстрый перекрас только на время смены: свой медленный рассвет сцена делает уже обычным темпом
+    const show = () => { clearTimeout(r._swapT); r.classList.remove('is-swap'); el.classList.add('is-active'); animate(el, { opacity: [0, 1], duration: REDUCE ? 0 : 600, ease: 'outQuad' }); cur.enter && cur.enter(); };
+    const fast = () => { r.classList.add('is-swap'); clearTimeout(r._swapT); r._swapT = setTimeout(() => r.classList.remove('is-swap'), REDUCE ? 0 : 700); };
+    if (!prevEl) { look(sh, cur); show(); return; }
+    const k0 = lookKey(r), early = darkScene(prev) && darkScene(cur);
+    if (early) { fast(); look(sh, cur); }
+    // сцена уже ушла сама (декабрь: уезжает влево) — не ждём её затухания
+    const gone = +getComputedStyle(prevEl).opacity < 0.05;
+    animate(prevEl, { opacity: 0, duration: REDUCE || gone ? 0 : 350, ease: 'inQuad', onComplete: () => {
+      prevEl.remove();
+      if (early) { show(); return; }
+      fast(); look(sh, cur);
+      setTimeout(show, lookKey(r) !== k0 && !REDUCE ? 320 : 0);
+    } });
+  }
+
   // ---------- сценарий остановки: сцены по очереди ----------
   function run(sh, scenes) {
     let idx = -1, cur = null;
     function go(i) {
       if (cur && cur.leave) cur.leave();
-      const prevEl = sh.scenesEl.querySelector('.scene.is-active');
+      const prevEl = sh.scenesEl.querySelector('.scene.is-active'), prev = cur;
       sh.hideNext(); idx = i; sh.step(i);
       const el = document.createElement('div'); el.className = 'scene';
       sh.scenesEl.appendChild(el);
       cur = scenes[i](el, sh);
-      const show = () => { el.classList.add('is-active'); animate(el, { opacity: [0, 1], duration: REDUCE ? 0 : 600, ease: 'outQuad' }); cur.enter && cur.enter(); };
-      if (prevEl) animate(prevEl, { opacity: [1, 0], duration: REDUCE ? 0 : 350, ease: 'inQuad', onComplete: () => { prevEl.remove(); show(); } });
-      else show();
+      swap(sh, prevEl, prev, cur, el);
     }
     sh.next.addEventListener('click', () => { if (idx < scenes.length - 1) go(idx + 1); else sh.close(); });
     go(0);
@@ -190,6 +223,7 @@
     utils.set(seq, { opacity: 0 });
     const gap = c.gap || 650;
     return {
+      theme: c.night === false ? 'day' : c.night ? 'night' : undefined,
       enter() {
         if (c.night === false) sh.root.classList.remove('is-night'); else if (c.night) sh.root.classList.add('is-night');
         sh.root.classList.remove('on-photo'); sh.snow.set(c.snow ?? 0, !!c.ink);
@@ -203,8 +237,8 @@
   const finalScene = (c) => (el, sh) => {
     el.innerHTML = `<div class="scene__pad"><div class="final"><p class="final__line">${c.l1}</p><p class="final__line">${c.l2}</p><p class="final__note">${c.note}</p></div></div>`;
     const parts = el.querySelectorAll('.final > *'); utils.set(parts, { opacity: 0 });
-    return { enter() { if (c.night === false) sh.root.classList.remove('is-night'); sh.root.classList.remove('on-photo'); sh.snow.set(c.snow ?? 0, true); reveal(parts, 200, 700); later(() => sh.showNext('Вернуться к карте'), 2000); } };
+    return { theme: c.night === false ? 'day' : undefined, enter() { if (c.night === false) sh.root.classList.remove('is-night'); sh.root.classList.remove('on-photo'); sh.snow.set(c.snow ?? 0, true); reveal(parts, 200, 700); later(() => sh.showNext('Вернуться к карте'), 2000); } };
   };
 
-  window.StopKit = { Shell, voice, message, reveal, noiseCanvas, stopAllVoices, REDUCE, run, T, TV, later, coverScene, chatScene, finalScene };
+  window.StopKit = { Shell, voice, message, reveal, noiseCanvas, stopAllVoices, REDUCE, run, swap, T, TV, later, coverScene, chatScene, finalScene };
 })();

@@ -153,7 +153,7 @@
     const n = document.createElement(opt.tag || 'div');
     n.className = 'lb ' + cls; if (text) n.textContent = text;
     labelsEl.appendChild(n);
-    const o = { n, x, y, ax: opt.ax ?? 0, ay: opt.ay ?? -50, ox: opt.ox || 0, oy: opt.oy || 0, rot: opt.rot || 0, min: opt.min ?? 0, max: opt.max ?? 99, plate: opt.plate };
+    const o = { n, x, y, ax: opt.ax ?? 0, ay: opt.ay ?? -50, ox: opt.ox || 0, oy: opt.oy || 0, rot: opt.rot || 0, min: opt.min ?? 0, max: opt.max ?? 99, plate: opt.plate, clamp: !!opt.clamp, w: 0, lb: cls.startsWith('lb-') };
     labels.push(o); return o;
   };
 
@@ -173,7 +173,7 @@
     const m = addLabel('mk-end', '', e[0], e[1], { ax: -50, ay: -50 });
     endMk.push(m);
     const west = e[0] < (A[0] + B[0]) / 2;
-    const lbl = addLabel('lb-end', '', e[0], e[1], { ax: west ? -20 : -100, ay: west ? 0 : -100, ox: west ? 0 : 6, oy: west ? 15 : -15 });
+    const lbl = addLabel('lb-end', '', e[0], e[1], { ax: west ? -20 : -100, ay: west ? 0 : -100, ox: west ? 0 : 6, oy: west ? 15 : -15, clamp: true });
     lbl.n.style.textAlign = west ? 'left' : 'right';
     lbl.n.innerHTML = west ? `${CITY[k]}<small>${WHO[k]}</small>` : `<small>${WHO[k]}</small>${CITY[k]}`;
   });
@@ -201,7 +201,7 @@
 
   // ---------- камера ----------
   const cam = { x: (px0 + px1) / 2, y: (py0 + py1) / 2, s: 0.3 };
-  let W = innerWidth, H = innerHeight, DPR = Math.min(devicePixelRatio || 1, 2);
+  let W = innerWidth, H = innerHeight, DPR = Math.min(devicePixelRatio || 1, 2), hudBottom = 0;
   const toScreen = (x, y) => [(x - cam.x) * cam.s + W / 2, (y - cam.y) * cam.s + H / 2];
   let overviewCam = { ...cam }, focus = { x: 0, y: 0 };
 
@@ -216,6 +216,8 @@
     sO = Math.min((Math.min(W, 640) - 64) / pw, Math.max(80, bottom - top) / ph);
     const cyScreen = (top + bottom) / 2;
     overviewCam = { x: (px0 + px1) / 2, y: (py0 + py1) / 2 - (cyScreen - H / 2) / sO, s: sO };
+    hudBottom = document.querySelector('.hud').getBoundingClientRect().bottom;
+    labels.forEach((o) => { o.w = 0; });
     // фокус пути: центр свободной от картуша области
     const card = document.querySelector('.card__inner').getBoundingClientRect();
     if (W >= 760) focus = { x: (W - 428) / 2 - W / 2, y: 0 };
@@ -245,14 +247,24 @@
     thread.style.strokeDasharray = `${7 / cam.s} ${3.6 / cam.s}`;
     threadReveal.style.strokeWidth = planReveal.style.strokeWidth = 14 / cam.s;
     const plateA = Math.max(0, Math.min(1, (sO * 2.2 - cam.s) / (sO * 1.2)));
+    // в пути верхняя полоса под счётчиком километров свободна от подписей
+    const hudLine = mode === 'travel' ? hudBottom + 12 : -1e9;
     plateG.style.opacity = plateA;
     for (const o of labels) {
       const [sx, sy] = toScreen(o.x, o.y);
       const min = o.min === 'o' ? 0 : o.min * sT, max = o.max === 'o' ? sO * 1.5 : o.max * sT;
       const outPlate = o.plate && cam.s < sO * 1.5 && (o.x < px0 + 40 || o.x > px1 - 40 || o.y < py0 + 20 || o.y > py1 - 20);
-      const hide = outPlate || cam.s < min || cam.s > max || sx < -150 || sx > W + 150 || sy < -60 || sy > H + 60;
+      const hide = outPlate || cam.s < min || cam.s > max || sx < -150 || sx > W + 150 || sy < -60 || sy > H + 60 || (o.lb && sy + o.oy < hudLine);
       o.n.classList.toggle('is-hidden', hide);
-      if (!hide) o.n.style.transform = `translate(${(sx + o.ox).toFixed(1)}px,${(sy + o.oy).toFixed(1)}px) translate(${o.ax}%,${o.ay}%)${o.rot ? ` rotate(${o.rot}deg)` : ''}`;
+      if (hide) continue;
+      // подписи концов пути не уходят за край экрана: прижимаются внутрь
+      let dx = 0;
+      if (o.clamp) {
+        if (!o.w) o.w = o.n.offsetWidth;
+        const left = sx + o.ox + o.ax / 100 * o.w;
+        if (left < 10) dx = 10 - left; else if (left + o.w > W - 10) dx = W - 10 - left - o.w;
+      }
+      o.n.style.transform = `translate(${(sx + o.ox + dx).toFixed(1)}px,${(sy + o.oy).toFixed(1)}px) translate(${o.ax}%,${o.ay}%)${o.rot ? ` rotate(${o.rot}deg)` : ''}`;
     }
     placeNeedle();
     fogDirty = true;
@@ -281,13 +293,18 @@
     if (window.THREAD) window.THREAD.origin = mapNeedle();
     needle.classList.add('is-away');
   }
-  // игла снова выходит из карты: растёт из прокола у нити
-  function needleBack() {
+  // игла снова выходит из карты: растёт из прокола у нити.
+  // Картуш появляется только теперь, когда лист остановки уже ушёл (раньше он проступал сквозь текст сцены).
+  // Остановка пройдена до конца — нить сразу ведёт к следующей, без паузы на пустой карте.
+  function needleBack(done) {
     needle.classList.remove('is-away');
     const o = { k: 0 };
     animate(o, { k: 1, duration: REDUCE ? 0 : 520, ease: 'outCubic', onUpdate: () => needleIn.setAttribute('transform', `scale(${o.k.toFixed(3)} 1)`) });
     if (current >= 0 && current < STOPS.length) pulse(current);
+    animate(cardEl, { opacity: 1, translateY: 0, duration: REDUCE ? 0 : 450, ease: 'outCubic' });
+    if (done === true && mode === 'travel' && current >= 0 && current < STOPS.length - 1) setTimeout(() => { if (!document.querySelector('.stop')) go(current + 1); }, REDUCE ? 0 : 650);
   }
+  const cardEl = document.querySelector('.card');
   // финал: игла уходит в карту, на небе её ведёт игла у звезды (stops/finale.js)
   function openFinale() {
     if (window.THREAD && !needle.classList.contains('is-away')) {
@@ -454,19 +471,20 @@
     if (moving) moving.pause();
     const from = state.len, to = stopLen[i], dist = Math.abs(to - from);
     const prev = current; current = i;
-    animate(cardName, { opacity: [1, 0], translateY: [0, -6], duration: 180, ease: 'inQuad' });
-    animate([cardMonth, cardCount], { opacity: [1, 0.25], duration: 180 });
+    // карточка сразу говорит, куда едем: месяц и название меняются в начале пути, а не после (пустого заголовка нет)
+    animate([cardName, cardMonth, cardCount], { opacity: [1, 0], translateY: [0, -6], duration: REDUCE ? 0 : 160, ease: 'inQuad', onComplete: () => {
+      if (current !== i) return;
+      updateCard(i);
+      animate(cardName, { opacity: [0, 1], translateY: [8, 0], duration: REDUCE ? 0 : 380, ease: 'outCubic' });
+      animate([cardMonth, cardCount], { opacity: [0, 1], translateY: [4, 0], duration: REDUCE ? 0 : 300, ease: 'outCubic' });
+    } });
     const dur = REDUCE ? 0 : Math.min(2600, 700 + dist * 6.2);
     animate(fog, { density: fogTarget(i), duration: REDUCE ? 0 : 1800, ease: 'inOutSine' });
     const o = { len: from };
     moving = animate(o, {
       len: to, duration: dur, ease: 'inOutSine',
       onUpdate: () => { setLen(o.len); Object.assign(cam, camAtLen(o.len)); applyCam(); },
-      onComplete: () => {
-        moving = null; updateCard(i); pulse(i);
-        animate(cardName, { opacity: [0, 1], translateY: [8, 0], duration: 420, ease: 'outCubic' });
-        animate([cardMonth, cardCount], { opacity: 1, duration: 300 });
-      },
+      onComplete: () => { moving = null; pulse(i); },
     });
   }
 
@@ -537,8 +555,10 @@
   const begin = () => { if (starting || mode === 'travel') return; starting = true; (window.GUIDE ? window.GUIDE.sew() : Promise.resolve()).then(() => { starting = false; startTravel(); }); };
   btnStart.addEventListener('click', begin);
   btnOpen.addEventListener('click', () => {
+    if (moving) return;   // карточка уже показывает следующую остановку, но нить ещё в пути
     if (current >= STOPS.length && window.FINALE) { openFinale(); return; }
-    const p = window.STOP_PAGES && window.STOP_PAGES[current]; if (p) { needleAway(); p.open(needleBack); }
+    const p = window.STOP_PAGES && window.STOP_PAGES[current];
+    if (p) { needleAway(); animate(cardEl, { opacity: 0, translateY: 12, duration: REDUCE ? 0 : 300, ease: 'inQuad' }); p.open(needleBack); }
   });
   btnOverview.addEventListener('click', backToOverview);
   btnPrev.addEventListener('click', () => go(current - 1));
