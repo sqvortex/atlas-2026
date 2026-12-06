@@ -243,22 +243,26 @@
         pulse = animate(bead, { r: [9, 15, 9], opacity: [.5, .12, .5], duration: 1400, loop: true, ease: 'inOutSine' });
         // игла не качается (просьба Владислава 06.12: нить и игла не дрожат); зовёт только круг-бусина
       }
-      at(() => { if (!done && prog < 8) sh.showNext(); }, 25000); // запасной выход, если палец не попадает
+      idle(20000); // запасной выход, если палец не попадает
     }
     const shift = 0;
+    // «Дальше» появляется, если нить застряла: 20 с без касаний или 7 с после того, как палец остановился
+    let idleT = 0;
+    function idle(ms) { clearTimeout(idleT); idleT = setTimeout(() => { if (!done) sh.showNext(); }, K.REDUCE ? 0 : ms); }
     function setProg(i, fingerX) {
       prog = i; const s = pts[i][2];
       render();
       // экран не ездит за пальцем (текст обрезался слева): сцена целиком уезжает влево только в конце нити
       const f = s / total;
-      if (f > .93) finish();
+      // у правого края экрана нить считается доведённой: последний кусок уходит за край, пальцем его не достать
+      if (f > .93 || pts[i][0] > W - 44) finish(); else idle(7000);
     }
     let tracking = false;
     function onMove(e) {
       if (!armed || done) return;
       const r = el.getBoundingClientRect(), x = e.clientX - r.left - shift, y = e.clientY - r.top;
       let best = -1, bd = 48 * 48;
-      const hi = Math.min(pts.length - 1, prog + 34);
+      const hi = Math.min(pts.length - 1, prog + 60);
       for (let i = Math.max(0, prog - 8); i <= hi; i++) { const dx = pts[i][0] - x, dy = pts[i][1] - y, dd = dx * dx + dy * dy; if (dd < bd) { bd = dd; best = i; } }
       if (best > prog) {
         if (!tracking) { tracking = true; if (pulse) pulse.pause(); if (swayA) swayA.pause(); animate(bead, { opacity: 0, r: 6, duration: 300 }); animate(hint, { opacity: 0, duration: 400 }); }
@@ -266,7 +270,7 @@
       }
     }
     function finish() {
-      if (done) return; done = true; sh.hideNext();
+      if (done) return; done = true; clearTimeout(idleT); sh.hideNext();
       const D = K.REDUCE ? 0 : 1;
       prog = pts.length - 1; render();
       // «оп» — сцена уезжает влево, следующая выезжает справа
@@ -281,6 +285,10 @@
     }
     el.addEventListener('pointerdown', (e) => { onMove(e); });
     el.addEventListener('pointermove', onMove);
+    // палец отпустили (или жест перехватил браузер) на большей части пути — нить дотягивается сама
+    const onUp = () => { if (armed && !done && tracking && pts[prog][2] / total > .6) finish(); };
+    el.addEventListener('pointerup', onUp);
+    el.addEventListener('pointercancel', onUp);
 
     return {
       enter() {
@@ -307,7 +315,7 @@
         K.reveal(after, (tEnd + 1300) * D, 700);
         at(() => { buildThread(); arm(); }, tEnd + 3000);
       },
-      leave() { timers.forEach(clearTimeout); lfs.forEach((l) => l.stop && l.stop()); if (pulse) pulse.pause(); if (swayA) swayA.pause(); },
+      leave() { timers.forEach(clearTimeout); clearTimeout(idleT); lfs.forEach((l) => l.stop && l.stop()); if (pulse) pulse.pause(); if (swayA) swayA.pause(); },
     };
   }
 
