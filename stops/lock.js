@@ -1,6 +1,8 @@
-/* Вход «Компас ищет её»: под стеклом компаса карта, Минск в центре, Нижний Новгород у края.
-   С каждой верной буквой стрелка поворачивается ближе к Нижнему, на ошибке уходит в сторону,
-   на слове встаёт точно на её город, и от Минска к нему прошивается красная нить.
+/* Вход «Компас без севера»: под стеклом компаса карта, Минск в центре, Нижний Новгород у края.
+   Сначала стекло схватывает мороз и стрелка застывает. С каждой верной буквой лёд отступает от центра,
+   по стеклу стекают капли, стрелка с усилием дёргается ближе к Нижнему. Ошибка или стёртая буква —
+   стекло снова подмерзает. На слове лёд сходит совсем, стрелка встаёт точно на её город,
+   и от Минска к нему прошивается красная нить. Иней рисуется один раз в canvas, анимируется только порог таяния.
    Слово — «котёнок» (через ё). «котенок» тоже открывает, но сначала над «е» дошиваются точки.
    В коде лежат только хэши слова и его начал. ?lock в адресе — показать вход ещё раз (для проверки).
    Анимации: anime.js v4. Карта ждёт window.LOCK_GATE и запускает свой титул после входа. */
@@ -37,6 +39,7 @@
     return n;
   };
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const sm = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
   const f = (v) => v.toFixed(1);
   const norm = (s) => s.normalize('NFC').toLowerCase().replace(/\s+/g, '');
   const cyrb53 = (str, seed = 2026) => {
@@ -59,6 +62,13 @@
   const svg = $('.lk-cmp'), grat = $('.lk-grat'), head = $('.lk-head'), word = $('.lk-word'), foot = $('.lk-foot');
   const input = $('.lk-input'), msg = $('.lk-msg'), btn = $('.lk-btn');
   const caret = document.createElement('i'); caret.className = 'lk-caret'; word.appendChild(caret);
+  const ph = document.createElement('span'); ph.className = 'lk-ph'; ph.textContent = 'напиши здесь'; word.appendChild(ph);
+  let phOn = true;
+  const showPh = (on) => {
+    if (on === phOn) return; phOn = on;
+    if (on) { ph.style.display = ''; animate(ph, { opacity: [0, 1], translateX: [-6, 0], duration: D(420), ease: 'outCubic' }); }
+    else animate(ph, { opacity: 0, duration: D(160), ease: 'inQuad', onComplete: () => { if (!phOn) ph.style.display = 'none'; } });
+  };
 
   // бумажное зерно, как на карте
   {
@@ -116,16 +126,17 @@
     W = lock.clientWidth; H = lock.clientHeight;
     drawGrat();
     const hh = head.offsetHeight, fh = foot.offsetHeight, wh = word.offsetHeight;
-    R = clamp(Math.min(W * 0.42, (H - hh - fh - wh - 150) / 2), 112, 220);
+    R = clamp(Math.min(W * 0.42, (H - hh - fh - wh - 176) / 2), 112, 220);
     cx = W / 2;
-    cy = clamp(H * 0.46, hh + R + 70, H - R - fh - wh - 70);
-    head.style.top = f(cy - R - 34 - hh) + 'px';
-    word.style.top = f(cy + R + 26) + 'px';
-    foot.style.top = f(cy + R + 26 + wh + 26) + 'px';
-    input.style.top = f(cy - R) + 'px'; input.style.height = f(2 * R + wh + 40) + 'px';
-    svg.style.transformOrigin = `${f(cx)}px ${f(cy)}px`;
+    cy = clamp(H * 0.46, hh + R + 64, H - R - fh - wh - 84);
+    head.style.top = f(cy - R - 30 - hh) + 'px';
+    word.style.top = f(cy + R + 34) + 'px';
+    foot.style.top = f(cy + R + 34 + wh + 34) + 'px';
+    input.style.top = f(cy - R) + 'px'; input.style.height = f(2 * R + wh + 70) + 'px';
+    svg.style.transformOrigin = fx.style.transformOrigin = `${f(cx)}px ${f(cy)}px`;
     K = (R * 0.7) / NN.km;   // Нижний — на 0.7 радиуса
     draw();
+    buildIce();
   }
 
   function draw() {
@@ -221,12 +232,191 @@
     shadowG.setAttribute('transform', `translate(${f(R * 0.035)} ${f(R * 0.05)}) rotate(${a} ${cx} ${cy}) translate(${cx} ${cy})`);
   }
 
+  // ---------- лёд ----------
+  // th — порог таяния: иней остаётся там, где «порядок таяния» пикселя больше th.
+  // 0 — всё замёрзло, 1.25 — растаяло совсем. Порядок: от центра к краю неровным фронтом, ободок последним.
+  const ice = { th: 1.25 };
+  const ICE_OFF = 1.25;
+  const iceCv = document.createElement('canvas'); iceCv.className = 'lk-ice'; iceCv.setAttribute('aria-hidden', 'true');
+  const fx = document.createElementNS(NS, 'svg'); fx.setAttribute('class', 'lk-fx'); fx.setAttribute('aria-hidden', 'true');
+  svg.after(iceCv, fx);
+  const ictx = iceCv.getContext('2d');
+  let IN, iRGB, iA, iM, iImg, i32, sparks = [], lastTh = -1, raf = 0;
+
+  const rng = (seed) => () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const GRID = new Float32Array(64 * 64); { const q = rng(31); for (let i = 0; i < GRID.length; i++) GRID[i] = q(); }
+  const vnoise = (x, y) => {
+    const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+    const x0 = xi & 63, x1 = (xi + 1) & 63, y0 = (yi & 63) * 64, y1 = ((yi + 1) & 63) * 64;
+    const a = GRID[y0 + x0], b = GRID[y0 + x1], c = GRID[y1 + x0], d = GRID[y1 + x1];
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  };
+  const fbm = (x, y, o) => { let s = 0, a = 0.5, fr = 1, n = 0; for (let i = 0; i < o; i++) { s += a * vnoise(x * fr + i * 17.3, y * fr - i * 9.1); n += a; fr *= 2.03; a *= 0.5; } return s / n; };
+
+  function buildIce() {
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    const S = Math.ceil(R * 2.1), X = cx - S / 2, Y = cy - S / 2;
+    IN = Math.round(S * dpr);
+    iceCv.width = iceCv.height = IN;
+    Object.assign(iceCv.style, { left: f(X) + 'px', top: f(Y) + 'px', width: S + 'px', height: S + 'px', transformOrigin: `${f(cx - X)}px ${f(cy - Y)}px` });
+    const off = document.createElement('canvas'); off.width = off.height = IN;
+    const g = off.getContext('2d');
+    const img = g.createImageData(IN, IN), d = img.data;
+    iM = new Uint8Array(IN * IN);
+    const c0 = IN / 2, k = 1 / (R * dpr);   // пиксели → доли радиуса компаса
+    for (let y = 0; y < IN; y++) for (let x = 0; x < IN; x++) {
+      const ux = (x - c0) * k, uy = (y - c0) * k, r = Math.hypot(ux, uy);
+      if (r > 1.05) continue;
+      const i = y * IN + x, n = fbm(ux * 3.2 + 5, uy * 3.2 + 5, 4), nf = vnoise(ux * 40, uy * 40);
+      let a;
+      if (r < 0.8) {   // стекло: молочная наледь, у края гуще, вдоль кромки — валик льда
+        a = 0.6 + 0.24 * sm(0.2, 0.8, r) + (n - 0.5) * 0.5 + 0.2 * Math.exp(-(((r - 0.785) / 0.028) ** 2)) + (nf - 0.5) * 0.1;
+      } else {         // ободок: зернистая изморозь
+        a = (0.6 + (n - 0.5) * 0.55 + (nf - 0.5) * 0.45) * (1 - sm(0.985, 1.05, r));
+      }
+      a = clamp(a, 0, 0.92);
+      const w = clamp(0.55 + (n - 0.5) * 0.9 + (nf - 0.5) * 0.3, 0, 1);   // белее или голубее
+      d[i * 4] = 206 + 46 * w; d[i * 4 + 1] = 222 + 31 * w; d[i * 4 + 2] = 234 + 20 * w; d[i * 4 + 3] = a * 255;
+      iM[i] = clamp(r * 0.88 + (fbm(ux * 2.2 - 3, uy * 2.2 + 7, 3) - 0.5) * 0.36 + (r > 0.8 ? 0.07 : 0), 0, 1) * 255;
+    }
+    g.putImageData(img, 0, 0);
+
+    // морозные узоры: ветки растут от кромки стекла внутрь, отростки под 60°, как у льда
+    const q = rng(2026), px = 1 / (R * dpr), strokes = [];
+    // стебель плавно изгибается, отростки частые и короткие, к концу ветки мельчают — как перо инея
+    const fern = (x, y, ang, len, w, depth) => {
+      const seg = 5 + depth * 2, pts = [[x, y]], curv = (q() - 0.5) * 0.16;
+      let a = ang;
+      for (let st2 = 1; st2 <= seg; st2++) {
+        a += curv + (q() - 0.5) * 0.08;
+        x += Math.cos(a) * len / seg; y += Math.sin(a) * len / seg; pts.push([x, y]);
+        if (depth > 0 && st2 < seg) {
+          const bl = len * (1 - st2 / seg) * (depth > 1 ? 0.42 : 0.5) * (0.55 + q() * 0.5);
+          for (const sd of [1, -1]) if (q() < 0.8) fern(x, y, a + sd * (Math.PI / 3) * (0.85 + q() * 0.3), bl, w * 0.6, depth - 1);
+        }
+      }
+      strokes.push({ pts, w, o: depth > 1 ? 1 : depth ? 0.85 : 0.6 });
+    };
+    for (let i = 0; i < 14; i++) { const t = (i / 14) * Math.PI * 2 + q() * 0.35; fern(Math.cos(t) * 0.79, Math.sin(t) * 0.79, t + Math.PI + (q() - 0.5) * 0.8, 0.26 + q() * 0.26, 1.7 * px, 2); }
+    for (let i = 0; i < 9; i++) { const t = q() * Math.PI * 2, r0 = 0.12 + q() * 0.48, sz = 0.04 + q() * 0.04, a0 = q() * 6, x = Math.cos(t) * r0, y = Math.sin(t) * r0; for (let j = 0; j < 6; j++) fern(x, y, a0 + j * Math.PI / 3, sz, 1.1 * px, 1); }
+    g.save(); g.translate(c0, c0); g.scale(R * dpr, R * dpr);
+    g.beginPath(); g.arc(0, 0, 0.8, 0, Math.PI * 2); g.clip();
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    const line = (s, w, dy) => { g.globalAlpha = s.o; g.lineWidth = w; g.beginPath(); s.pts.forEach(([x, y], j) => (j ? g.lineTo(x, y + dy) : g.moveTo(x, y + dy))); g.stroke(); };
+    g.strokeStyle = 'rgba(58, 86, 116, .3)'; strokes.forEach((s) => line(s, s.w * 1.7, 0.9 * px));   // тень даёт рельеф
+    g.strokeStyle = 'rgba(255, 255, 255, .96)'; strokes.forEach((s) => line(s, s.w, 0));         // светлая грань
+    g.globalAlpha = 1;
+    g.restore();
+
+    const all = g.getImageData(0, 0, IN, IN).data;
+    iRGB = new Uint32Array(IN * IN); iA = new Uint8Array(IN * IN);
+    for (let i = 0, j = 0; i < iA.length; i++, j += 4) { iRGB[i] = all[j] | (all[j + 1] << 8) | (all[j + 2] << 16); iA[i] = all[j + 3]; }
+    iImg = ictx.createImageData(IN, IN); i32 = new Uint32Array(iImg.data.buffer);
+
+    // искры инея: вспыхивают, пока на их месте есть лёд
+    sparks.forEach((sp) => sp.a && sp.a.pause());
+    fx.textContent = '';
+    fx.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    el('defs', {}, fx).innerHTML = `<clipPath id="lkFxClip"><circle cx="${cx}" cy="${cy}" r="${R * 0.79}"/></clipPath>`;
+    sparks = [];
+    const sq = rng(77);
+    for (let i = 0; i < 15; i++) {
+      const t = sq() * Math.PI * 2, rr = 0.3 + sq() * 0.66, x = cx + Math.cos(t) * rr * R, y = cy + Math.sin(t) * rr * R;
+      const ix = Math.round((x - X) * dpr), iy = Math.round((y - Y) * dpr), m = iM[iy * IN + ix] / 255;
+      const s = R * (0.022 + sq() * 0.022);
+      const gw = el('g', { class: 'lk-spark', transform: `translate(${f(x)} ${f(y)})` }, fx);
+      const gi = el('g', {}, gw);
+      el('path', { d: `M0,${-s} Q0,0 ${s},0 Q0,0 0,${s} Q0,0 ${-s},0 Q0,0 0,${-s}Z` }, gi);
+      el('circle', { r: f(s * 0.16) }, gi);
+      utils.set(gi, { opacity: 0, scale: 0.2 });
+      const a = REDUCE ? null : animate(gi, { opacity: [0, 1, 0], scale: [0.2, 1, 0.2], rotate: [0, 45], duration: 1300 + sq() * 900, delay: sq() * 3500, loop: true, loopDelay: 2200 + sq() * 3000, ease: 'inOutSine' });
+      sparks.push({ g: gw, m, a });
+    }
+    lastTh = -1; paintIce(true);
+  }
+
+  const LF = new Uint16Array(256), LW = new Uint16Array(256);
+  function paintIce(now) {
+    if (now) { if (raf) cancelAnimationFrame(raf); raf = 0; drawIce(); return; }
+    if (!raf) raf = requestAnimationFrame(() => { raf = 0; drawIce(); });
+  }
+  function drawIce() {
+    const th = ice.th;
+    if (th === lastTh || !i32) return;
+    lastTh = th;
+    // мягкий фронт и влажная полоса сразу за ним: стекло там ещё мокрое
+    for (let m = 0; m < 256; m++) {
+      const v = m / 255, lf = sm(th - 0.05, th + 0.05, v);
+      LF[m] = lf * 256;
+      LW[m] = v < th + 0.05 ? (1 - lf) * Math.exp(-(((th - v) / 0.08) ** 2)) * 256 : 0;
+    }
+    const WET = 0xBEAC96;   // rgb(150,172,190) в порядке ABGR
+    for (let i = 0, n = i32.length; i < n; i++) {
+      const a = iA[i];
+      if (!a) { i32[i] = 0; continue; }
+      const m = iM[i], lf = LF[m];
+      if (lf > 4) i32[i] = iRGB[i] | (((a * lf) >> 8) << 24);
+      else { const w = LW[m]; i32[i] = w ? WET | (((w * (34 + (a >> 2))) >> 8) << 24) : 0; }
+    }
+    ictx.putImageData(iImg, 0, 0);
+    for (const sp of sparks) sp.g.style.opacity = clamp((sp.m - th) / 0.07, 0, 1).toFixed(2);
+  }
+
+  let iceA;
+  const thawTo = (t, ms, ease = 'outCubic') => {
+    if (iceA) iceA.pause();
+    return new Promise((r) => { iceA = animate(ice, { th: t, duration: D(ms), ease, onUpdate: () => paintIce(), onComplete: () => { paintIce(); r(); } }); });
+  };
+  // сколько льда сходит на k верных букв (всего букв 7, на седьмой — вход)
+  const lvl = (k) => (k ? 0.12 + 0.56 * Math.min(k, 6) / 6 : 0);
+
+  // капля: собирается у кромки льда и сбегает по стеклу, оставляя мокрый след
+  const dropPath = (r) => `M0,${f(-r * 1.55)} C${f(r * 0.45)},${f(-r * 0.7)} ${f(r)},${f(-r * 0.15)} ${f(r)},${f(r * 0.3)} A${f(r)},${f(r)} 0 0 1 ${f(-r)},${f(r * 0.3)} C${f(-r)},${f(-r * 0.15)} ${f(-r * 0.45)},${f(-r * 0.7)} 0,${f(-r * 1.55)}Z`;
+  function drip(n) {
+    if (REDUCE) return;
+    for (let j = 0; j < n; j++) {
+      const rf = clamp(ice.th / 0.88, 0.14, 0.74) * R;
+      const t = (Math.random() - 0.5) * 2.4, x0 = cx + Math.sin(t) * rf, y0 = cy - Math.cos(t) * rf;
+      const yb = cy + Math.sqrt(Math.max(0, (R * 0.76) ** 2 - (x0 - cx) ** 2));
+      const L = Math.min(R * (0.16 + Math.random() * 0.22), yb - y0 - 8);
+      if (L < 12) continue;
+      const r = R * (0.018 + Math.random() * 0.01), ph = Math.random() * 6;
+      const g = el('g', { 'clip-path': 'url(#lkFxClip)' }, fx);
+      const sh = el('path', { class: 'lk-drop-trail-sh', 'stroke-width': f(r * 1.5) }, g);
+      const tr = el('path', { class: 'lk-drop-trail', 'stroke-width': f(r * 0.8) }, g);
+      const dg = el('g', { transform: `translate(${f(x0)} ${f(y0)})` }, g);
+      const body = el('g', {}, dg);
+      el('path', { class: 'lk-drop-body', d: dropPath(r) }, body);
+      el('ellipse', { class: 'lk-drop-hi', cx: f(-r * 0.32), cy: f(r * 0.12), rx: f(r * 0.2), ry: f(r * 0.34), opacity: 0.9 }, body);
+      utils.set(body, { scale: 0 });
+      const o = { p: 0 }, pts = [];
+      const delay = 120 + j * 280 + Math.random() * 200;
+      animate(body, { scale: [0, 1], duration: 380, delay, ease: 'outBack(2)' });
+      animate(o, {
+        p: 1, duration: 1500 + Math.random() * 900, delay: delay + 300, ease: 'inQuad',
+        onUpdate: () => {
+          const x = x0 + Math.sin(o.p * 6 + ph) * r * 0.5, y = y0 + L * o.p;
+          pts.push(`${f(x)},${f(y)}`);
+          const d = `M${f(x0)},${f(y0)}L${pts.join('L')}`;
+          sh.setAttribute('d', d); tr.setAttribute('d', d);
+          dg.setAttribute('transform', `translate(${f(x)} ${f(y)})`);
+        },
+        onComplete: () => play(g, { opacity: 0, duration: 700, ease: 'inQuad' }).then(() => g.remove()),
+      });
+    }
+  }
+
   // ---------- движение стрелки ----------
   let moveA, trA, wander, idle = true, goal = 0;
   const moveTo = (T, ms, ease) => { if (moveA) moveA.pause(); return new Promise((r) => { moveA = animate(st, { base: T, duration: D(ms), ease, onUpdate: setNeedle, onComplete: () => r() }); }); };
   const tremble = (amp, ms = 700) => { if (trA) trA.pause(); trA = animate(st, { tr: [{ to: amp }, { to: -amp * 0.8 }, { to: amp * 0.55 }, { to: -amp * 0.35 }, { to: amp * 0.15 }, { to: 0 }], duration: D(ms), ease: 'inOutSine', onUpdate: setNeedle }); };
-  // в покое стрелка чуть гуляет вокруг цели
-  const startWander = () => { clearInterval(wander); if (REDUCE) return; wander = setInterval(() => { if (idle) moveTo(goal + (Math.random() - 0.5) * 9, 1700, 'inOutSine'); }, 1900); };
+  // в покое стрелка чуть гуляет вокруг цели — тем свободнее, чем меньше на стекле льда
+  const startWander = () => { clearInterval(wander); if (REDUCE) return; wander = setInterval(() => { const amp = 10 * clamp(ice.th, 0, 1) ** 1.5; if (idle && amp > 0.6) moveTo(goal + (Math.random() - 0.5) * amp, 1700, 'inOutSine'); }, 1900); };
+  // замёрзшая стрелка смотрит в никуда, не на север; с буквами доворачивает к Нижнему кратчайшим путём
+  const REST = 206;
+  const DELTA = ((B - REST + 540) % 360) - 180;
+  const turn = () => 360 * Math.round((st.base - REST) / 360);   // не крутиться лишний круг
+  const aim = (k) => turn() + REST + DELTA * Math.min(k, 7) / 7;
   const settle = (T, ms, ease) => { goal = T; idle = false; return moveTo(T, ms, ease).then(() => { idle = true; }); };
   // Нижний чуть оживает, когда стрелка к нему ближе
   const warm = (k) => animate(herG, { opacity: 0.45 + 0.55 * (k / 7), duration: D(500), ease: 'outCubic' });
@@ -244,11 +434,24 @@
       word.insertBefore(s, caret); chs.push(s);
       animate(s, { opacity: [0, 1], scale: [1.35, 1], translateY: [-6, 0], duration: D(420), ease: 'outBack(2)' });
     }
+    showPh(!v.length);
     const p = prefix(v);
-    const near = st.base - ((st.base % 360) + 360) % 360;   // не крутиться лишний круг
-    if (!v.length) { warm(0); settle(near, 1200, 'outElastic(1, .5)'); return; }
-    if (!p.broken) { warm(p.k); tremble(Math.max(1.5, 7 - p.k * 0.8)); settle(near + B * p.k / 7, 1300, 'outElastic(1, .45)'); }
-    else { warm(0); tremble(12, 900); settle(near + 150 + Math.random() * 90, 1500, 'outElastic(1, .6)'); }
+    const stiff = 1 - clamp(ice.th, 0, 1);   // насколько стрелку ещё держит лёд
+    if (!v.length) { warm(0); thawTo(0, 1500); tremble(4, 500); settle(aim(0), 1400, 'outElastic(1, .7)'); return; }
+    if (!p.broken) {
+      const lv = lvl(p.k), up = lv > ice.th + 0.02;
+      warm(p.k);
+      thawTo(lv, up ? 1400 : 1500, up ? 'outQuart' : 'outCubic');
+      if (up) drip(p.k > 3 ? 2 : 1);
+      // лёд держит: сначала частая дрожь, потом рывок
+      tremble(Math.max(1.5, 3 + 6 * stiff - p.k * 0.5), 420 + 260 * stiff);
+      settle(aim(p.k), 1300, `outElastic(1, ${(0.45 + 0.25 * stiff).toFixed(2)})`);
+    } else {
+      warm(0);
+      thawTo(lvl(p.k) * 0.45, 1300);
+      tremble(10, 900);
+      settle(aim(0) + (Math.random() < 0.5 ? -1 : 1) * (60 + Math.random() * 50), 1500, 'outElastic(1, .6)');
+    }
   }
 
   let msgText = '';
@@ -278,21 +481,24 @@
 
   let blink;
   input.addEventListener('focus', () => {
+    lock.classList.add('is-focus');
     if (!blink) blink = animate(caret, { opacity: [1, 0.12], duration: 600, loop: true, alternate: true, ease: 'inOutSine', autoplay: false });
     utils.set(caret, { opacity: 1 }); if (!REDUCE) blink.play();
   });
-  input.addEventListener('blur', () => { if (blink) blink.pause(); utils.set(caret, { opacity: 0 }); });
+  input.addEventListener('blur', () => { lock.classList.remove('is-focus'); if (blink) blink.pause(); utils.set(caret, { opacity: 0 }); });
 
   // неверно: стрелку сбивает, буквы осыпаются, без красных ошибок
   async function wrong() {
     busy = true; attempts++;
     setMsg(attempts >= 3 ? 'Запомни: через ё' : attempts === 2 ? 'Тоже нет. Подумай ещё' : 'Нет, не так. Попробуй ещё раз');
     tremble(14, 600); warm(0);
-    settle(st.base + 330 + Math.random() * 60, 1700, 'outElastic(1, .5)');
+    thawTo(0, 1600, 'outCubic');   // стекло снова схватывает
+    settle(aim(0) + 360, 1900, 'outElastic(1, .6)');
     const all = chs.splice(0);
     await play(all, { opacity: 0, translateY: 8, rotate: () => (Math.random() - 0.5) * 20, duration: D(300), delay: stagger(D(35), { from: 'last' }), ease: 'inQuad' });
     all.forEach((s) => s.remove());
     input.value = '';
+    showPh(true);
     busy = false;
     input.focus();
   }
@@ -305,7 +511,10 @@
     clearInterval(wander); idle = false;
     const T = B + 360 * Math.round((st.base - B) / 360);
     tremble(3, 500); warm(7);
-    await moveTo(T, 1700, 'outElastic(1, .35)');
+    // лёд сходит весь, по стеклу бегут капли, стрелка освобождается и встаёт на её город
+    thawTo(ICE_OFF, 2000, 'inOutSine');
+    drip(4);
+    await moveTo(T, 1900, 'outElastic(1, .35)');
     // нить прошивается от Минска к её городу, город загорается
     herG.classList.add('is-found');
     route.style.visibility = '';
@@ -333,7 +542,7 @@
     lock.classList.add('is-open');
     // компас уходит, лист растворяется, под ним карта
     animate([head, word, foot], { opacity: 0, translateY: 10, duration: D(500), ease: 'inQuad' });
-    animate(svg, { scale: 1.12, opacity: 0, duration: D(1300), delay: D(250), ease: 'inCubic' });
+    animate([svg, iceCv, fx], { scale: 1.12, opacity: 0, duration: D(1300), delay: D(250), ease: 'inCubic' });
     setTimeout(release, D(500));
     await play(lock, { opacity: 0, duration: D(1100), delay: D(500), ease: 'inQuad' });
     lock.remove();
@@ -342,6 +551,13 @@
   // игла выходит из её города на компасе, ведёт нить к кончику нитки на конверте и уходит в него
   async function sewOut() {
     const TH = window.THREAD; if (!TH) return;
+    // конверт сам ведёт иглу: она обматывает его крест-накрест и запутывается (stops/intro.js)
+    if (window.INTRO && window.INTRO.wrap) {
+      window.INTRO.claim();
+      TH.setTheme('');
+      await TH.emerge(pt(NN), [0.3, -0.95]);
+      return window.INTRO.wrap();
+    }
     const nn = pt(NN), knot = window.INTRO && window.INTRO.knot ? window.INTRO.knot() : null;
     const to = knot || [nn[0] - 30, nn[1] + 60];
     const dx = to[0] - nn[0], dy = to[1] - nn[1], l = Math.hypot(dx, dy) || 1;
@@ -358,13 +574,18 @@
   utils.set([head, foot], { opacity: 0 });
   utils.set(caret, { opacity: 0 });
   utils.set(herG, { opacity: 0.45 });
-  st.base = -200; setNeedle();
+  st.base = REST + 95; setNeedle();
   utils.set(svg, { opacity: 0 });
 
   const go = async () => {
     layout(); setNeedle();
     animate(svg, { opacity: [0, 1], scale: [0.94, 1], duration: D(900), ease: 'outCubic' });
-    await moveTo(0, 2000, 'outElastic(1, .4)');
+    // мороз схватывает стекло от кромки к центру, стрелка вязнет и застывает
+    await wait(350);
+    goal = REST; idle = false;
+    thawTo(0, 2600, 'outQuart');
+    await moveTo(REST, 2600, 'outQuart');
+    idle = true;
     animate(head, { opacity: [0, 1], translateY: [12, 0], duration: D(900), ease: 'outCubic' });
     animate(foot, { opacity: [0, 1], translateY: [8, 0], duration: D(700), delay: D(400), ease: 'outCubic' });
     phase = 'ready';

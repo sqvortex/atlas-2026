@@ -29,6 +29,7 @@
     anchor: null,      // функция: где сейчас начало нити (если оно уезжает вместе с листом)
     trim: 0,           // сколько нити уже протянуто в прокол (с начала)
     tip: [0, 0], u: [1, 0], sc: 1, shown: false,
+    tipKnot: false,    // узелок бежит за свободным концом нити
   };
   let raf = 0, busy = 0, gen = 0;
 
@@ -86,7 +87,12 @@
     return runs;
   }
   function render() {
-    live.set(current().map(smooth).join(''));
+    const runs = current();
+    live.set(runs.map(smooth).join(''));
+    if (st.tipKnot && knotEl) {
+      const r = runs.find((q) => q.length > 1);
+      if (r) { knotEl.setAttribute('cx', f1(r[0][0])); knotEl.setAttribute('cy', f1(r[0][1])); knotEl.style.opacity = 1; } else knotEl.style.opacity = 0;
+    }
     const e = eye(), ang = Math.atan2(st.u[1], st.u[0]) * 180 / Math.PI;
     needle.style.visibility = st.shown ? 'visible' : 'hidden';
     needle.setAttribute('transform', `translate(${f1(e[0])} ${f1(e[1])}) rotate(${f1(ang)}) scale(${(NK * Math.max(0.001, st.sc)).toFixed(3)} ${NK})`);
@@ -120,13 +126,22 @@
     if (L < 1) return Promise.resolve();
     const dur = o.dur != null ? o.dur : clamp(420 + L * 2.1, 600, 2600);
     const s = { l: 0 };
+    // trace: нить ложится точно по следу острия (а не за ушком) — для тугих петель, где ушко срезало бы круг
+    const u0 = st.u.slice(), nl = NL * st.sc;
+    const trail = (l) => {
+      const r = st.runs[st.runs.length - 1]; if (!r) return;
+      const q = l >= nl ? probe.getPointAtLength(l - nl) : { x: start[0] - u0[0] * (nl - l), y: start[1] - u0[1] * (nl - l) };
+      const z = r[r.length - 1];
+      if (!z || Math.hypot(q.x - z[0], q.y - z[1]) > 2) r.push([q.x, q.y]);
+    };
     return play(s, {
       l: L, duration: dur, ease: o.ease || 'inOutSine',
       onUpdate: () => {
         if (g !== gen) return;
         const p = probe.getPointAtLength(s.l), a = probe.getPointAtLength(Math.min(L, s.l + 1.5)), b = probe.getPointAtLength(Math.max(0, s.l - 1.5));
         if (Math.hypot(a.x - b.x, a.y - b.y) > 0.2) st.u = norm(a.x - b.x, a.y - b.y);
-        st.tip = [p.x, p.y]; record();
+        st.tip = [p.x, p.y];
+        if (o.trace) trail(s.l); else record();
       },
     });
   }
@@ -179,6 +194,7 @@
   }
   function pulse(p, a) {
     if (REDUCE) return;
+    build();
     ring.setAttribute('cx', f1(p[0])); ring.setAttribute('cy', f1(p[1]));
     animate(ring, { r: [2, 22], opacity: [a, 0], duration: 800, ease: 'outQuart' });
   }
@@ -211,7 +227,7 @@
     }
     kick();
   }
-  function clear() { st.runs = []; st.anchor = null; st.trim = 0; if (knotEl) knotEl.style.opacity = 0; kick(); }
+  function clear() { st.runs = []; st.anchor = null; st.trim = 0; st.tipKnot = false; if (knotEl) knotEl.style.opacity = 0; kick(); }
   /** Узелок на кончике нити (начало), уходит вместе с нитью. */
   function knot(p) { build(); knotEl.setAttribute('cx', f1(p[0])); knotEl.setAttribute('cy', f1(p[1])); knotEl.style.opacity = 1; }
   function hide() {
@@ -223,6 +239,28 @@
     if (!fn && st.anchor && st.runs.length && st.runs[0].length) st.runs[0][0] = st.anchor();
     st.anchor = fn; kick();
   }
+
+  /** Нить перегибается через край листа: дальше новый видимый кусок с того же места. */
+  function split() {
+    const e = eye(), r = st.runs[st.runs.length - 1];
+    if (r) r.push(e.slice());
+    st.runs.push([e.slice()]);
+  }
+  /** Длины видимых кусков нити (без протянутого). */
+  const lengths = () => st.runs.map((r) => runsLen([r]));
+  /** Свободный конец бежит вдоль нити, пока протянуто to пикселей (нить уходит в последний прокол). */
+  function pullTo(to, o = {}) {
+    const s = { k: st.trim };
+    const d = o.dur != null ? o.dur : clamp(300 + Math.abs(to - st.trim) * 2.4, 500, 1600);
+    return play(s, { k: to, duration: d, ease: o.ease || 'inOutSine', onUpdate: () => { st.trim = s.k; } });
+  }
+  /** Первый кусок нити целиком протягивается к следующему (конец перегибается через край). */
+  function dropFirst(o = {}) {
+    if (st.runs.length < 2) return Promise.resolve();
+    const first = st.runs[0], L = runsLen([first]);
+    return pullTo(st.trim + L, o).then(() => { if (st.runs[0] === first) { st.runs.shift(); st.trim = Math.max(0, st.trim - L); kick(); } });
+  }
+  function tipKnot(on) { build(); st.tipKnot = !!on; if (!on && knotEl) knotEl.style.opacity = 0; kick(); }
 
   // ---------- оформление под лист ----------
   const theme = { cls: '' };
@@ -331,7 +369,7 @@
   window.THREAD = {
     origin: null, NL,
     build, knot, placeAt, emerge, moveAlong, dive, pullThrough, commit, clear, hide, setAnchor, setTheme, pulse,
-    attachShell, yieldScene,
+    attachShell, yieldScene, split, lengths, pullTo, dropFirst, tipKnot,
     get tip() { return st.tip.slice(); }, get dir() { return st.u.slice(); }, get shown() { return st.shown; },
     newRun() { st.runs.push([]); },
   };

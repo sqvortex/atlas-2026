@@ -27,21 +27,21 @@
 <script>try{if(localStorage.getItem('liza.unlocked')==='1'&&!/[?&]lock(=|&|$)/.test(location.search))document.documentElement.classList.add('unlocked')}catch(e){}</script>
 </head>
 <body>
-<!-- Вход по слову: компас ищет её (stops/lock.js) -->
+<!-- Вход по слову: замёрзший компас ищет её (stops/lock.js) -->
 <div id="lock" role="dialog" aria-modal="true" aria-labelledby="lkQ">
   <svg class="lk-grat" aria-hidden="true"></svg>
   <div class="lk-grain" aria-hidden="true"></div>
   <svg class="lk-cmp" aria-hidden="true"></svg>
   <div class="lk-head">
-    <p class="lk-kicker">Прежде чем отправиться в путь</p>
-    <h1 class="lk-q" id="lkQ">Как я тебя чаще всего <em>называю?</em></h1>
+    <p class="lk-kicker">Этот компас показывает не&nbsp;на&nbsp;север</p>
+    <h1 class="lk-q" id="lkQ">Он найдёт тебя, если назовёшь себя <em>так, как зову тебя я</em></h1>
   </div>
   <div class="lk-word" aria-hidden="true"></div>
   <div class="lk-foot">
     <p class="lk-msg" aria-live="polite"></p>
     <button class="lk-btn" type="button">Открыть</button>
   </div>
-  <input class="lk-input" type="text" aria-label="Как я тебя чаще всего называю?" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" maxlength="16">
+  <input class="lk-input" type="text" aria-label="Назови себя так, как я тебя зову" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" maxlength="16">
 </div>
 <div id="app" class="is-overview">
   <svg id="map" aria-hidden="true"></svg>

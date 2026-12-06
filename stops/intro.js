@@ -1,6 +1,9 @@
 /* Вступление «Письмо из Минска»: после входа по слову и до титула карты.
-   Конверт «Елизавете» завязан красной ниточкой восьмёркой на двух пуговицах. Лиза тянет ниточку пальцем,
-   нить живая (верлет), разматывается с пуговиц, клапан открывается, выезжает карточка с приветствием
+   Игла с компаса (lock.js → INTRO.wrap) прилетает и обматывает конверт общей нитью (stops/thread.js) крест-накрест,
+   через край листа, и в перекрестье запутывается клубком; иглу уводит в бумагу под конвертом.
+   Лиза тапает (или тянет) — нить по шагам протягивается в прокол: вертикальная обвязка, горизонтальная, клубок.
+   Нить не дрожит: она лежит там, где прошла игла, и только скользит вдоль себя.
+   Потом клапан открывается, выезжает карточка с приветствием
    и голосовым (media/intro/privet.ogg + media/intro/words.js; пока файлов нет, голосового просто нет).
    «В путь» — ниточка улетает и ложится в нить карты, стартует титул.
    Показывается сразу после входа по слову; ?intro в адресе — показать ещё раз (для проверки).
@@ -27,15 +30,13 @@
     title: 'Тебе <em>письмо</em>',
     to: 'Елизавете',
     from: 'из Минска, в Нижний Новгород',
-    hint: 'Потяни за ниточку',
+    hint: 'Ниточка запуталась. Поможешь ей&nbsp;выбраться?',
     hi: 'Привет, котёнок',
     body: 'Я сделал для тебя кое-что. Это наш с тобой год, от твоего города до моего.',
     go: 'В путь',
   };
   const EW = 342, EH = 232;                     // конверт в своих единицах
-  const B1 = [171, 124], B2 = [171, 168];       // пуговицы
-  // восьмёрка вокруг пуговиц: путь кончается у нижней пуговицы, дальше свободный конец
-  const WOUND = 'M171 114 C 188 116, 188 132, 171 134 C 154 136, 154 158, 171 158 C 190 158, 190 178, 171 178 C 150 178, 152 160, 171 158 C 186 156, 186 136, 171 134 C 156 132, 156 114, 171 114 C 182 114, 186 126, 178 140 C 172 152, 168 166, 171 178';
+  const CX = 228, CY = 140;                     // перекрестье обвязки: правее и выше адреса, адрес нить не трогает
 
   // ---------- разметка ----------
   const root = document.createElement('div');
@@ -53,7 +54,6 @@
       <div class="in-voice"></div>
     </article>
     <svg class="in-front" aria-hidden="true"></svg>
-    <svg class="in-rope" aria-hidden="true"></svg>
     <p class="in-hint" aria-hidden="true">${TEXT.hint}</p>
     <button class="in-sr" type="button">Открыть письмо</button>
     <button class="in-go" type="button">${TEXT.go}</button>
@@ -61,7 +61,7 @@
   document.body.appendChild(root);
   const $ = (s) => root.querySelector(s);
   const head = $('.in-head'), hint = $('.in-hint'), coords = $('.in-coords'), card = $('.in-card'), go = $('.in-go'), sr = $('.in-sr');
-  const svgBack = $('.in-back'), svgFront = $('.in-front'), svgRope = $('.in-rope'), grat = $('.in-grat');
+  const svgBack = $('.in-back'), svgFront = $('.in-front'), grat = $('.in-grat');
 
   // бумажное зерно
   {
@@ -112,23 +112,10 @@
     // клапан (закрытый) поверх кармана
   const flapG = el('g', {}, front);
   el('path', { d: `M0 0 L${EW / 2} 132 L${EW} 0 Z`, class: 'in-flap' }, flapG);
-  // пуговицы и намотка
-  const btns = [B1, B2].map(([x, y]) => { const g = el('g', { class: 'in-btn' }, front); el('circle', { cx: x, cy: y, r: 10 }, g); el('circle', { cx: x - 2.6, cy: y, r: 1.3, class: 'in-hole' }, g); el('circle', { cx: x + 2.6, cy: y, r: 1.3, class: 'in-hole' }, g); return g; });
-  const wound = el('path', { d: WOUND, class: 'in-wound' }, front);
-  const WL = wound.getTotalLength();
-  wound.style.strokeDasharray = `${WL} ${WL + 10}`;
-
-  // ---------- нить: живая верёвка в экранных пикселях ----------
-  const ropeSh = el('path', { class: 'in-rope-sh' }, svgRope);
-  const ropeP = el('path', { class: 'in-rope-p' }, svgRope);
-  const knot = el('circle', { r: 3.2, class: 'in-knot' }, svgRope);
-  const ring = el('circle', { r: 10, class: 'in-ring' }, svgRope);
-  ring.style.opacity = 0;
 
   // ---------- геометрия ----------
   let W = innerWidth, H = innerHeight, k = 1, E = { x: 0, y: 0 }, envDY = 0;
-  const N = 28, P = [], O = [];
-  let ropeLen = 120, unwound = 0, dragging = false, target = null, phase = 'idle', alive = true;
+  let phase = 'wait', alive = true;
   const envToScreen = (x, y) => [E.x + x * k, E.y + envDY + y * k];
   function layout() {
     W = innerWidth; H = innerHeight;
@@ -136,7 +123,6 @@
     const hb = head.getBoundingClientRect();
     E = { x: (W - EW * k) / 2, y: Math.max(hb.bottom + 44, H * 0.3) };
     [svgBack, svgFront].forEach((s) => { s.setAttribute('viewBox', `0 0 ${W} ${H}`); });
-    svgRope.setAttribute('viewBox', `0 0 ${W} ${H}`);
     placeEnv();
     hint.style.top = `${Math.min(H - 110, E.y + EH * k + 150)}px`;
     // сетка атласа и рамка
@@ -151,121 +137,112 @@
     const t = `translate(${E.x.toFixed(2)} ${(E.y + envDY).toFixed(2)}) scale(${k.toFixed(4)})`;
     back.setAttribute('transform', t); front.setAttribute('transform', t);
   }
-  // точка, где нить сходит с пуговиц
-  const anchor = () => { const p = wound.getPointAtLength(Math.max(0, WL - unwound)); return envToScreen(p.x, p.y); };
+  function placeEnv() {
+    const t = `translate(${E.x.toFixed(2)} ${(E.y + envDY).toFixed(2)}) scale(${k.toFixed(4)})`;
+    back.setAttribute('transform', t); front.setAttribute('transform', t);
+  }
+  const S = (x, y) => envToScreen(x, y);
+  const T = () => window.THREAD;
 
-  function initRope() {
-    const [ax, ay] = anchor();
-    for (let i = 0; i < N; i++) {
-      const t = i / (N - 1);
-      const x = ax + Math.sin(t * 1.4) * 70 * t, y = ay + t * ropeLen * 0.9;
-      P[i] = [x, y]; O[i] = [x, y];
+  // ---------- 1. игла обматывает конверт ----------
+  let claimed = false, hole = null, steps = [], stepAt = 0;
+  async function wrap() {
+    claimed = true;
+    const th = T();
+    if (!th) { ready(); return; }
+    const nl = th.NL, top = S(CX, 0), bot = S(CX, EH), C = S(CX, CY);
+    th.tipKnot(true);
+    // дугой сверху к верхнему краю, перегиб через край — и вниз по лицу конверта
+    const f = th.tip;
+    const a1 = [[Math.min(W - 24, Math.max(f[0], top[0]) + 56), Math.min(f[1], top[1]) - 70], [top[0] + 20, top[1] - 58], [top[0], top[1] - 14], [top[0], top[1] + nl]];
+    await th.moveAlong(a1, { dur: 1700, ease: 'inSine' });
+    th.split();
+    const drop = th.dropFirst({ dur: 1500 });          // кусок с компаса втягивается следом, через край
+    const l2 = bot[1] - top[1] - nl, v = (Math.PI / 2) * pathLen([f, ...a1]) / 1700;
+    await th.moveAlong([[bot[0], bot[1]]], { dur: clamp(l2 / v * 1.0, 500, 1100), ease: 'outSine' });
+    await th.dive({ dur: 280, ring: false });
+    // из-за левого края — поперёк, над адресом, и за правый край
+    await th.emerge(S(0, CY), [1, 0], { ring: false, dur: 320 });
+    await th.moveAlong([S(CX - 60, CY + 1), S(EW, CY)], { dur: 1150, ease: 'inOutSine' });
+    await th.dive({ dur: 280, ring: false });
+    // из-под перекрестья — клубок неровных петель, потом свободный конец уходит вниз и в бумагу
+    const u0 = [0.62, -0.78], th0 = Math.atan2(u0[1], u0[0]);
+    await th.emerge(C, u0, { ring: false, dur: 340 });
+    // петли разного размера со смещёнными центрами: два с лишним витка, конец выходит справа вниз
+    const loop = [], n = 20, stp = (-th0 + 4 * Math.PI) / n, C0 = S(CX + 4, CY - 8);
+    for (let i = 1; i <= n; i++) {
+      const t = i / n, ang = th0 + i * stp;
+      const r = (27 + 5 * Math.sin(t * Math.PI * 2.3 + 0.6) + Math.max(0, 12 - i * 4)) * k;
+      const cx = C0[0] + 12 * k * Math.sin(t * Math.PI * 2 + 0.4), cy = C0[1] + 7 * k * Math.cos(t * Math.PI * 1.6);
+      loop.push([cx + r * Math.cos(ang), cy + r * Math.sin(ang)]);
     }
-    for (let s = 0; s < 160; s++) step(16, true);
+    hole = [E.x + (CX + 72) * k, E.y + EH * k + 58];
+    await th.moveAlong([...loop, S(CX + 36, CY + 42), S(CX + 54, EH - 8), S(CX + 66, EH + 18), hole], { dur: 3800, ease: 'inOutSine', trace: true });
+    await th.dive({ dur: 420 });
+    await drop;
+    ready();
   }
-  let tPrev = 0, hintT = 0, tug = 0;
-  function step(dt, silent) {
-    const seg = ropeLen / (N - 1), g = 0.32, time = performance.now();
-    const [ax, ay] = anchor();
-    for (let i = 1; i < N; i++) {
-      const p = P[i], o = O[i];
-      const vx = (p[0] - o[0]) * 0.975, vy = (p[1] - o[1]) * 0.975;
-      O[i] = [p[0], p[1]];
-      const wind = REDUCE ? 0 : Math.sin(time / 1300 + i * 0.35) * 0.035 * (i / N);
-      p[0] += vx + wind; p[1] += vy + g;
+  const pathLen = (p) => { let s = 0; for (let i = 1; i < p.length; i++) s += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); return s; };
+
+  // нить легла: подпись и приглашение
+  let inviteT = 0;
+  function ready() {
+    phase = 'idle';
+    const th = T();
+    if (th && hole) {
+      const L = th.lengths(); let acc = 0;
+      steps = L.map((l) => (acc += l));               // вертикальная, горизонтальная, клубок
     }
-    // пока не тянут — время от времени ниточка сама подёргивается: подсказка
-    if (!dragging && phase === 'idle' && tug > 0) { const q = P[N - 1]; q[1] += tug * 1.6; q[0] -= tug * 0.6; tug *= 0.86; if (tug < 0.05) tug = 0; }
-    P[0] = [ax, ay];
-    if (dragging && target) {
-      const q = P[N - 1]; q[0] = lerp(q[0], target[0], 0.55); q[1] = lerp(q[1], target[1], 0.55);
-      // нить кончилась — тянем дальше, и она сматывается с пуговиц
-      const d = Math.hypot(q[0] - ax, q[1] - ay), excess = d - ropeLen * 0.96;
-      if (excess > 0 && phase === 'idle') {
-        const take = Math.min(excess, 18);
-        unwound = Math.min(WL, unwound + take / k);
-        ropeLen += take;
-        wound.style.strokeDasharray = `${Math.max(0, WL - unwound)} ${WL + 10}`;
-        if (unwound > WL * 0.62) finishUnwind();
-      }
-    }
-    for (let it = 0; it < 14; it++) {
-      P[0] = [ax, ay];
-      for (let i = 0; i < N - 1; i++) {
-        const a = P[i], b = P[i + 1], dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 0.001, diff = (d - seg) / d;
-        const pin0 = i === 0, pinN = dragging && i + 1 === N - 1;
-        const wa = pin0 ? 0 : pinN ? 1 : 0.5, wb = pinN ? 0 : pin0 ? 1 : 0.5;
-        a[0] += dx * diff * wa; a[1] += dy * diff * wa; b[0] -= dx * diff * wb; b[1] -= dy * diff * wb;
-      }
-      for (let i = 1; i < N; i++) { P[i][1] = Math.min(P[i][1], H - 6); }
-    }
-    if (!silent) drawRope();
+    animate([hint, coords], { opacity: [0, 1], translateY: [8, 0], duration: D(800), delay: stagger(D(160)), ease: 'outCubic' });
+    invite(2600);
   }
-  function drawRope() {
-    let d = `M${P[0][0].toFixed(1)},${P[0][1].toFixed(1)}`;
-    for (let i = 1; i < N - 1; i++) { const mx = (P[i][0] + P[i + 1][0]) / 2, my = (P[i][1] + P[i + 1][1]) / 2; d += `Q${P[i][0].toFixed(1)},${P[i][1].toFixed(1)} ${mx.toFixed(1)},${my.toFixed(1)}`; }
-    d += `L${P[N - 1][0].toFixed(1)},${P[N - 1][1].toFixed(1)}`;
-    ropeP.setAttribute('d', d); ropeSh.setAttribute('d', d);
-    ropeP.style.strokeWidth = ropeSh.style.strokeWidth = (2.3 * k).toFixed(2);
-    const e = P[N - 1]; knot.setAttribute('cx', e[0]); knot.setAttribute('cy', e[1]); ring.setAttribute('cx', e[0]); ring.setAttribute('cy', e[1]);
-  }
-  let raf = 0;
-  function loop(t) {
-    if (!alive) return;
-    const dt = Math.min(32, t - (tPrev || t)); tPrev = t;
-    if (!flying) step(dt);
-    if (phase === 'idle' && !dragging && t > hintT) { hintT = t + 3600; pulseRing(); }
-    raf = requestAnimationFrame(loop);
-  }
-  function pulseRing() {
+  function invite(ms) {
+    clearTimeout(inviteT);
     if (REDUCE) return;
-    animate(ring, { r: [8 * k, 26 * k], opacity: [0.55, 0], duration: 1300, ease: 'outQuart' });
-    animate(hint, { opacity: [1, 0.55, 1], duration: 1300, ease: 'inOutSine' });
+    inviteT = setTimeout(() => {
+      if (phase !== 'idle' || !alive) return;
+      if (T() && hole) T().pulse(S(CX, CY), 0.5);
+      animate(hint, { opacity: [1, 0.55, 1], duration: 1300, ease: 'inOutSine' });
+      invite(3600);
+    }, ms);
   }
 
-  // ---------- палец ----------
-  const near = (x, y) => { const e = P[N - 1]; return Math.hypot(x - e[0], y - e[1]) < 46 || ropeHit(x, y); };
-  const ropeHit = (x, y) => { for (let i = Math.floor(N / 2); i < N; i++) if (Math.hypot(x - P[i][0], y - P[i][1]) < 22) return true; return false; };
-  root.addEventListener('pointerdown', (e) => {
-    if (phase !== 'idle' || !near(e.clientX, e.clientY)) {
-      // промахнулась мимо нитки — по бумаге у кончика расходится круг, подсказывая, за что тянуть (без дёрганья нити)
-      if (phase === 'idle') { pulseRing(); hintT = performance.now() + 3600; }
-      return;
-    }
-    dragging = true; target = [e.clientX, e.clientY];
-    root.setPointerCapture(e.pointerId);
-    animate(hint, { opacity: 0.35, duration: D(300) });
-  });
-  root.addEventListener('pointermove', (e) => { if (dragging) target = [e.clientX, e.clientY]; });
-  const release = () => { if (!dragging) return; dragging = false; target = null; if (phase === 'idle') animate(hint, { opacity: 1, duration: D(500) }); };
-  root.addEventListener('pointerup', release);
-  root.addEventListener('pointercancel', release);
-  sr.addEventListener('click', () => { if (phase === 'idle') finishUnwind(); });
+  // ---------- 2. Лиза помогает: каждый тап — нить протягивается на один виток ----------
+  let busy = false, queued = 0;
+  async function pull() {
+    if (phase !== 'idle') return;
+    if (busy) { queued = Math.min(queued + 1, 2); return; }
+    busy = true; invite(4200);
+    const th = T();
+    if (th && steps.length && stepAt < steps.length) {
+      if (stepAt === 0) animate(hint, { opacity: 0.4, duration: D(400) });
+      th.pulse(hole, 0.4);
+      await th.pullTo(steps[stepAt], { dur: [1000, 1200, 1700][stepAt] || 1200, ease: 'inOutSine' });
+      stepAt++;
+    } else stepAt = steps.length;
+    busy = false;
+    if (stepAt >= steps.length) { if (th) th.clear(); lastKnot = hole ? hole.slice() : null; queued = 0; finishUnwind(); return; }
+    if (queued) { queued--; pull(); }
+  }
+  root.addEventListener('pointerdown', (e) => { if (phase === 'idle') { e.preventDefault(); pull(); } });
+  sr.addEventListener('click', async () => { if (phase !== 'idle') return; while (phase === 'idle') { await pull(); if (busy) break; } });
 
   // ---------- конверт открывается ----------
   let gateResolve;
   const done = new Promise((r) => { gateResolve = r; });
   async function finishUnwind() {
     if (phase !== 'idle') return;
-    phase = 'opening'; dragging = false; target = null;
+    phase = 'opening'; clearTimeout(inviteT);
     animate(hint, { opacity: 0, translateY: 6, duration: D(400) });
     animate(head, { opacity: 0, translateY: -10, duration: D(600), ease: 'inQuad' });
-    // остаток намотки сходит сам, пуговицы чуть вздрагивают
-    const o = { u: unwound };
-    await play(o, {
-      u: WL, duration: D(700), ease: 'inOutSine',
-      onUpdate: () => { const add = (o.u - unwound) * k; unwound = o.u; ropeLen += add; wound.style.strokeDasharray = `${Math.max(0, WL - unwound)} ${WL + 10}`; },
-    });
-    wound.style.opacity = 0;
-    animate(btns, { scale: [1, 1.12, 1], duration: D(420), delay: stagger(D(80)), ease: 'outQuad' });
-    btns.forEach((b) => { b.style.transformBox = 'fill-box'; b.style.transformOrigin = 'center'; });
+    await wait(D(250));
     // клапан откидывается назад
     const f = { s: 1 };
     await play(f, {
       s: -1, duration: D(900), ease: 'inOutCubic',
       onUpdate: () => {
-        if (f.s > 0) { flapG.setAttribute('transform', `translate(0 0) scale(1 ${f.s.toFixed(3)})`); flapG.style.opacity = 1; flapBack.style.opacity = 0; btns[0].style.opacity = f.s; }
-        else { flapG.style.opacity = 0; flapBack.style.opacity = 1; flapBack.setAttribute('transform', `scale(1 ${f.s.toFixed(3)})`); btns[0].style.opacity = 0; }
+        if (f.s > 0) { flapG.setAttribute('transform', `translate(0 0) scale(1 ${f.s.toFixed(3)})`); flapG.style.opacity = 1; flapBack.style.opacity = 0; }
+        else { flapG.style.opacity = 0; flapBack.style.opacity = 1; flapBack.setAttribute('transform', `scale(1 ${f.s.toFixed(3)})`); }
       },
     });
     await riseCard();
@@ -332,7 +309,6 @@
   let introVoice = null;
 
   // ---------- «В путь»: ниточка улетает и ложится в нить карты ----------
-  let flying = false;
   go.addEventListener('click', async () => {
     if (phase !== 'card') return;
     phase = 'leaving';
@@ -344,23 +320,22 @@
     if (window.GUIDE) window.GUIDE.adopt(knotPos);
     root.style.boxShadow = '0 30px 60px -24px rgba(30, 44, 64, .45)';
     await play(root, { translateY: [0, -H - 80], duration: D(1400), delay: D(150), ease: 'inOutCubic' });
-    alive = false; cancelAnimationFrame(raf); root.remove();
+    alive = false; root.remove();
   });
   // кончик нитки на экране (с учётом улетающего листа): отсюда общая игла (stops/thread.js) ведёт её дальше
   let lastKnot = null;
   function knotPos() {
-    if (alive) { const r = knot.getBoundingClientRect(); if (r.width || r.height) lastKnot = [r.left + r.width / 2, r.top + r.height / 2]; }
     if (!lastKnot) return [innerWidth * 0.14, -80];
     return alive ? lastKnot.slice() : [lastKnot[0], -80];
   }
-  window.INTRO = { knot: knotPos };
+  window.INTRO = { knot: knotPos, wrap, claim: () => { claimed = true; } };
   const remember = () => { try { localStorage.setItem('liza.intro', '1'); } catch (e) { /* не страшно */ } };
 
   // ---------- старт ----------
   utils.set([head, hint, coords], { opacity: 0 });
   go.hidden = true;
   card.style.opacity = 0;
-  layout(); initRope(); drawRope();
+  layout();
   addEventListener('resize', () => {
     if (!alive) return;
     layout();
@@ -371,9 +346,13 @@
   window.LOCK_GATE = gate.then(() => {
     // лист входа раскрылся: письмо уже лежит под ним
     animate(head, { opacity: [0, 1], translateY: [12, 0], duration: D(900), delay: D(300), ease: 'outCubic' });
-    animate([hint, coords], { opacity: [0, 1], translateY: [8, 0], duration: D(700), delay: stagger(D(160), { start: D(1100) }), ease: 'outCubic' });
-    hintT = performance.now() + 2200;
+    // без входа (?intro): игла прилетает из-за правого края сама
+    setTimeout(() => {
+      if (claimed) return;
+      const th = T();
+      if (th) { th.setTheme(''); th.placeAt([W + 60, E.y - 150], [-0.75, 0.66]); th.newRun(); }
+      wrap();
+    }, D(700));
     return done;
   });
-  raf = requestAnimationFrame(loop);
 })();
