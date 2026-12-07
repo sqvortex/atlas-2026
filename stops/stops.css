@@ -360,6 +360,6 @@
 /* 07.12: ноябрь — весь экран звонка вместо полоски, кружок прикреплён в правый нижний угол */
 .nov3__call { width: min(236px, 64%); margin: 26px auto 0 calc(50% - min(236px, 64%) / 2 - 22px); transform: rotate(-1.5deg); }
 .nov3__call img { border-radius: 22px; border: 1px solid #2C3644; }
-.nov3__call .hoop { position: absolute; right: -58px; bottom: -40px; margin: 0; transform: rotate(1.5deg); }
-.nov3__call .hoop__band { stroke-width: 11; }
-.nov3__len { margin-top: 52px; }
+.nov3__call .hoop { position: absolute; right: -78px; bottom: -64px; margin: 0; transform: rotate(1.5deg); }
+.nov3__call .hoop__band { stroke-width: 13; }
+.nov3__len { margin-top: 76px; }

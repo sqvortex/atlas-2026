@@ -80,7 +80,7 @@
   }
 
   function morning(el, sh) {
-    const R = 60, C = R + 30, S = C * 2;   // 07.12: кружок меньше, сидит в правом нижнем углу экрана звонка
+    const R = 82, C = R + 30, S = C * 2;   // 07.12: кружок меньше, сидит в правом нижнем углу экрана звонка
     const st = Array.from({ length: 40 }, (_, i) => {
       const n = 40, a1 = (i / n) * Math.PI * 2 - Math.PI / 2, a2 = a1 + (Math.PI * 2 / n) * 0.55, r = R + 14;
       const p = (a) => `${(C + r * Math.cos(a)).toFixed(1)} ${(C + r * Math.sin(a)).toFixed(1)}`;
@@ -98,7 +98,7 @@
           <circle class="hoop__rim" cx="${C}" cy="${C}" r="${R + 6}"/>
           ${st}
           <circle class="hoop__pr" cx="${C}" cy="${C}" r="${R - 5}" transform="rotate(-90 ${C} ${C})"/>
-          <g transform="translate(${C} ${C})"><g class="hoop__btn"><circle r="20"/><path d="M-5 -8L9 0L-5 8Z"/></g></g>
+          <g transform="translate(${C} ${C})"><g class="hoop__btn"><circle r="24"/><path d="M-6 -9L10 0L-6 9Z"/></g></g>
         </svg>
         <button class="hoop__hit" type="button" aria-label="Включить видео со звуком"></button>
       </div></figure>
