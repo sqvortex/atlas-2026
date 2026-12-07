@@ -62,6 +62,11 @@
   const $ = (s) => root.querySelector(s);
   const head = $('.in-head'), hint = $('.in-hint'), coords = $('.in-coords'), card = $('.in-card'), go = $('.in-go'), sr = $('.in-sr');
   const svgBack = $('.in-back'), svgFront = $('.in-front'), grat = $('.in-grat');
+  // карточка ниже кармана не видна: её обрезает рамка, которая едет вместе с конвертом (transform),
+  // а не clip-path, меняющийся в каждом кадре (он заставлял заново рисовать карточку с тенями на каждом кадре)
+  const cardClip = document.createElement('div');
+  cardClip.className = 'in-cardclip';
+  card.before(cardClip); cardClip.appendChild(card);
 
   // бумажное зерно
   {
@@ -82,8 +87,12 @@
   el('feDropShadow', { dx: 0, dy: 16, stdDeviation: 14, 'flood-color': '#1E2C40', 'flood-opacity': .2 }, sh);
   el('rect', { width: EW, height: EH, rx: 2.5, class: 'in-env-back', filter: 'url(#inShadow)' }, back);
   el('path', { d: `M0 0 L${EW} 0 L${EW / 2} 132 Z`, class: 'in-env-inside' }, back);
-  const flapBack = el('path', { d: `M0 0 L${EW / 2} 132 L${EW} 0`, class: 'in-flap in-flap--in' }, back);   // открытый клапан (изнанка)
-  flapBack.style.opacity = 0;
+  // клапаны — на своих слоях: при открывании двигается только слой (transform), конверт с тенями не перерисовывается в каждом кадре
+  const svgFlapIn = el('svg', { class: 'in-flapin', 'aria-hidden': 'true' });
+  svgBack.after(svgFlapIn);
+  svgFlapIn.style.opacity = 0;
+  const flapInG = el('g', {}, svgFlapIn);
+  const flapBack = el('path', { d: `M0 0 L${EW / 2} 132 L${EW} 0`, class: 'in-flap in-flap--in' }, flapInG);   // открытый клапан (изнанка)
 
   const front = el('g', {}, svgFront);
   const fdefs = el('defs', {}, svgFront);
@@ -128,11 +137,14 @@
   el('text', { y: 4, 'text-anchor': 'middle', class: 'in-pm-t in-pm-d' }, pm).textContent = '31·12·26';
   el('path', { d: 'M25 -9q8 -5 16 0t16 0M25 0q8 -5 16 0t16 0M25 9q8 -5 16 0t16 0' }, pm);
   // клапан (закрытый) поверх кармана, с тенью на карман
-  const flapG = el('g', {}, front);
+  const svgFlap = el('svg', { class: 'in-flap-l', 'aria-hidden': 'true' });
+  svgFront.after(svgFlap);
+  const flapTopG = el('g', {}, svgFlap);
+  const flapG = el('g', {}, flapTopG);
   el('path', { d: `M0 0 L${EW / 2} 132 L${EW} 0 Z`, class: 'in-flap', filter: 'url(#inFlapSh)' }, flapG);
   el('path', { d: `M0 0 L${EW / 2} 132 L${EW} 0 Z`, class: 'in-env-paper', fill: 'url(#inPaper)' }, flapG);
   // нить перегибается через край конверта и уходит за него: короткий загиб и вмятина на кромке
-  const edgeG = el('g', { class: 'in-edges' }, front);
+  const edgeG = el('g', { class: 'in-edges' }, flapTopG);   // метки на кромке лежат и на клапане — тот же слой
   const edgeMark = (x, y, nx, ny) => {
     const g = el('g', { opacity: 0 }, edgeG);
     el('ellipse', { cx: x + nx * 1.2, cy: y + ny * 1.2, rx: ny ? 3.4 : 1.3, ry: nx ? 3.4 : 1.3, class: 'in-edge-dent' }, g);
@@ -154,7 +166,9 @@
     // конверт + хвост нити + подпись — одна группа по центру между заголовком и координатами
     const top = hb.bottom + 34, bottom = H - 64, group = EH * k + 150;
     E = { x: (W - EW * k) / 2, y: top + Math.max(0, (bottom - top - group) * 0.42) };
-    [svgBack, svgFront].forEach((s) => { s.setAttribute('viewBox', `0 0 ${W} ${H}`); });
+    [svgBack, svgFront, svgFlapIn, svgFlap].forEach((s) => { s.setAttribute('viewBox', `0 0 ${W} ${H}`); });
+    cardClip.style.height = `${H * 4}px`;
+    envKey = '';
     placeEnv();
     hint.style.top = `${Math.min(H - 118, E.y + EH * k + 84)}px`;
     // сетка атласа и рамка
@@ -165,9 +179,19 @@
     el('rect', { x: 14, y: 14, width: W - 28, height: H - 28, class: 'in-neat' }, grat);
     el('rect', { x: 19, y: 19, width: W - 38, height: H - 38, class: 'in-neat in-neat--in' }, grat);
   }
+  // конверт стоит на месте в своих слоях; сдвиг вниз (envDY) и откидывание клапана — transform самих слоёв
+  let envKey = '', flapS = 1, flapInS = 0;
   function placeEnv() {
-    const t = `translate(${E.x.toFixed(2)} ${(E.y + envDY).toFixed(2)}) scale(${k.toFixed(4)})`;
-    back.setAttribute('transform', t); front.setAttribute('transform', t);
+    const t = `translate(${E.x.toFixed(2)} ${E.y.toFixed(2)}) scale(${k.toFixed(4)})`;
+    if (t !== envKey) {
+      envKey = t;
+      [back, front, flapInG, flapTopG].forEach((g) => g.setAttribute('transform', t));
+      [svgFlapIn, svgFlap].forEach((s) => { s.style.transformOrigin = `0 ${E.y.toFixed(2)}px`; });
+    }
+    const dy = `translateY(${envDY.toFixed(2)}px)`;
+    svgBack.style.transform = svgFront.style.transform = dy;
+    svgFlap.style.transform = `${dy} scaleY(${flapS.toFixed(4)})`;
+    svgFlapIn.style.transform = `${dy} scaleY(${flapInS.toFixed(4)})`;
   }
   const S = (x, y) => envToScreen(x, y);
   const T = () => window.THREAD;
@@ -292,17 +316,20 @@
     phase = 'opening'; clearTimeout(inviteT);
     animate(hint, { opacity: 0, translateY: 6, duration: D(400) });
     animate(head, { opacity: 0, translateY: -10, duration: D(600), ease: 'inQuad' });
-    await wait(D(250));
+    root.classList.add('is-moving');
+    await wait(D(120));
     // клапан откидывается назад
     const f = { s: 1 };
     await play(f, {
-      s: -1, duration: D(900), ease: 'inOutCubic',
+      s: -1, duration: D(760), ease: 'inOutSine',
       onUpdate: () => {
-        if (f.s > 0) { flapG.setAttribute('transform', `translate(0 0) scale(1 ${f.s.toFixed(3)})`); flapG.style.opacity = 1; flapBack.style.opacity = 0; }
-        else { flapG.style.opacity = 0; flapBack.style.opacity = 1; flapBack.setAttribute('transform', `scale(1 ${f.s.toFixed(3)})`); }
+        if (f.s > 0) { flapS = f.s; flapInS = 0; svgFlap.style.opacity = 1; svgFlapIn.style.opacity = 0; }
+        else { flapS = 0; flapInS = f.s; svgFlap.style.opacity = 0; svgFlapIn.style.opacity = 1; }
+        placeEnv();
       },
     });
     await riseCard();
+    root.classList.remove('is-moving');
   }
 
   // карточка выезжает из конверта, конверт отъезжает вниз.
@@ -324,11 +351,10 @@
     return { cw, ch, top, left: (W - cw) / 2 };
   }
   function placeCard(s, top, left) {
-    card.style.transform = `translate(${left.toFixed(1)}px, ${top.toFixed(1)}px) scale(${s.toFixed(4)})`;
-    // ниже кармана карточку не видно: она внутри конверта (тень сверху и по бокам не срезаем)
-    const envBottom = E.y + envDY + EH * k, bottom = top + card.offsetHeight * s;
-    const cut = Math.max(0, (bottom - envBottom) / s);
-    card.style.clipPath = `inset(-60px -60px ${cut.toFixed(1)}px -60px)`;
+    // ниже кармана карточку не видно: она внутри конверта. Нижний край рамки — нижний край конверта
+    const off = E.y + envDY + EH * k - H * 4;
+    cardClip.style.transform = `translateY(${off.toFixed(1)}px)`;
+    card.style.transform = `translate(${left.toFixed(1)}px, ${(top - off).toFixed(1)}px) scale(${s.toFixed(4)})`;
   }
   async function riseCard() {
     cardFinal = cardGeom();
@@ -339,7 +365,7 @@
     const dyEnv = cardFinal.top + cardFinal.ch - TUCK * k - E.y;   // низ карточки уходит в карман
     const o = { t: 0 };
     await play(o, {
-      t: 1, duration: D(1700), ease: 'inOutCubic',
+      t: 1, duration: D(1350), ease: 'inOutSine',
       onUpdate: () => {
         const t = o.t, lift = clamp(t * 1.6, 0, 1), settle = clamp((t - 0.35) / 0.65, 0, 1);
         envDY = dyEnv * settle; placeEnv();
@@ -431,9 +457,13 @@
     gateResolve();
     if (window.GUIDE) window.GUIDE.adopt(knotPos);
     const env = [svgBack, svgFront, stubHost, ...root.querySelectorAll(':scope > svg.th-paper')];
-    const o = { t: 0 }, top0 = cardFinal ? cardFinal.top : 0;
-    if (cardFinal) animate(o, { t: 1, duration: D(520), ease: 'inCubic', onUpdate: () => placeCard(1, top0 + o.t * card.offsetHeight * 0.55, cardFinal.left) });
-    animate(env, { opacity: 0, translateY: -14, duration: D(700), delay: D(260), ease: 'inQuad' });
+    const o = { t: 0 }, top0 = cardFinal ? cardFinal.top : 0, ch0 = card.offsetHeight;
+    root.classList.add('is-moving');
+    if (cardFinal) animate(o, { t: 1, duration: D(520), ease: 'inCubic', onUpdate: () => placeCard(1, top0 + o.t * ch0 * 0.55, cardFinal.left) });
+    // слои конверта уже сдвинуты на envDY своим transform: подъём на 14 px считаем от него
+    animate([svgFlapIn, svgFlap], { opacity: 0, duration: D(700), delay: D(260), ease: 'inQuad' });
+    animate([svgBack, svgFront], { opacity: 0, translateY: [envDY, envDY - 14], duration: D(700), delay: D(260), ease: 'inQuad' });
+    animate(env.slice(2), { opacity: 0, translateY: -14, duration: D(700), delay: D(260), ease: 'inQuad' });
     animate(card, { opacity: 0, duration: D(600), delay: D(260), ease: 'inQuad' });
     animate([head, hint, coords], { opacity: 0, duration: D(400), ease: 'inQuad' });
     await play(root, { opacity: [1, 0], duration: D(700), delay: D(420), ease: 'inOutQuad' });

@@ -45,7 +45,9 @@
     if (parent) parent.appendChild(n);
     return n;
   };
-  const fmt = (n) => Math.round(n).toLocaleString('ru-RU');
+  // один форматтер на всё: toLocaleString создавал его заново в каждом кадре счётчика километров
+  const NF = new Intl.NumberFormat('ru-RU');
+  const fmt = (n) => NF.format(Math.round(n));
 
   // ---------- геометрия пути ----------
   const A = M.ends[CONFIG.from], B = M.ends[CONFIG.from === 'minsk' ? 'nn' : 'minsk'];
@@ -132,6 +134,9 @@
   const TOTAL = probe.getTotalLength();
   const lenAtPt = [0];
   { let d = `M${pts[0][0]},${pts[0][1]}`; for (let i = 0; i < route.segs.length; i++) { d += route.segs[i]; probe.setAttribute('d', d); lenAtPt.push(probe.getTotalLength()); } probe.setAttribute('d', route.d); }
+  // точки нити по длине — таблицей (stops/thread.js pathTable): probe.getPointAtLength на длинном пути был
+  // самым дорогим вызовом в каждом кадре полёта камеры (замер: больше половины времени кадра)
+  const ptAt = window.pathTable(route.d, lenAtPt).at;
   const stopLen = stopIdx.map((i) => lenAtPt[i]);
   const stopKm = stopT.map((t) => t * CONFIG.totalKm);
   [planReveal, threadReveal].forEach((p) => { p.style.strokeDasharray = `${TOTAL} ${TOTAL + 10}`; });
@@ -217,7 +222,7 @@
     const cyScreen = (top + bottom) / 2;
     overviewCam = { x: (px0 + px1) / 2, y: (py0 + py1) / 2 - (cyScreen - H / 2) / sO, s: sO };
     hudBottom = document.querySelector('.hud').getBoundingClientRect().bottom;
-    labels.forEach((o) => { o.w = 0; });
+    labels.forEach((o) => { o.w = 0; o.tf = ''; }); lastS = 0;
     // фокус пути: центр свободной от картуша области
     const card = document.querySelector('.card__inner').getBoundingClientRect();
     if (W >= 760) focus = { x: (W - 428) / 2 - W / 2, y: 0 };
@@ -238,24 +243,28 @@
     maskCv.width = fogCv.width; maskCv.height = fogCv.height;
   }
 
+  let lastS = 0;
   function applyCam() {
     const vw = W / cam.s, vh = H / cam.s;
     svg.setAttribute('viewBox', `${cam.x - vw / 2} ${cam.y - vh / 2} ${vw} ${vh}`);
-    // толщина нити и стежки в пикселях
-    const tw = 2.6 / cam.s;
-    thread.style.strokeWidth = tw; threadShadow.style.strokeWidth = tw;
-    thread.style.strokeDasharray = `${7 / cam.s} ${3.6 / cam.s}`;
-    threadReveal.style.strokeWidth = planReveal.style.strokeWidth = 14 / cam.s;
-    const plateA = Math.max(0, Math.min(1, (sO * 2.2 - cam.s) / (sO * 1.2)));
+    // толщина нити и стежки в пикселях; пишем в стили только когда масштаб изменился
+    // (при перелёте между остановками масштаб тот же — лишние записи заставляли браузер пересчитывать стили карты в каждом кадре)
+    if (cam.s !== lastS) {
+      lastS = cam.s;
+      const tw = 2.6 / cam.s;
+      thread.style.strokeWidth = tw; threadShadow.style.strokeWidth = tw;
+      thread.style.strokeDasharray = `${7 / cam.s} ${3.6 / cam.s}`;
+      threadReveal.style.strokeWidth = planReveal.style.strokeWidth = 14 / cam.s;
+      plateG.style.opacity = Math.max(0, Math.min(1, (sO * 2.2 - cam.s) / (sO * 1.2)));
+    }
     // в пути верхняя полоса под счётчиком километров свободна от подписей
     const hudLine = mode === 'travel' ? hudBottom + 12 : -1e9;
-    plateG.style.opacity = plateA;
     for (const o of labels) {
       const [sx, sy] = toScreen(o.x, o.y);
       const min = o.min === 'o' ? 0 : o.min * sT, max = o.max === 'o' ? sO * 1.5 : o.max * sT;
       const outPlate = o.plate && cam.s < sO * 1.5 && (o.x < px0 + 40 || o.x > px1 - 40 || o.y < py0 + 20 || o.y > py1 - 20);
       const hide = outPlate || cam.s < min || cam.s > max || sx < -150 || sx > W + 150 || sy < -60 || sy > H + 60 || (o.lb && sy + o.oy < hudLine);
-      o.n.classList.toggle('is-hidden', hide);
+      if (o.hid !== hide) { o.hid = hide; o.n.classList.toggle('is-hidden', hide); }
       if (hide) continue;
       // подписи концов пути не уходят за край экрана: прижимаются внутрь
       let dx = 0;
@@ -264,7 +273,9 @@
         const left = sx + o.ox + o.ax / 100 * o.w;
         if (left < 10) dx = 10 - left; else if (left + o.w > W - 10) dx = W - 10 - left - o.w;
       }
-      o.n.style.transform = `translate(${(sx + o.ox + dx).toFixed(1)}px,${(sy + o.oy).toFixed(1)}px) translate(${o.ax}%,${o.ay}%)${o.rot ? ` rotate(${o.rot}deg)` : ''}`;
+      const tf = `translate(${(sx + o.ox + dx).toFixed(1)}px,${(sy + o.oy).toFixed(1)}px) translate(${o.ax}%,${o.ay}%)${o.rot ? ` rotate(${o.rot}deg)` : ''}`;
+      // anime.js тоже пишет transform маркерам (появление концов пути): сверяемся с тем, что стоит в стиле сейчас
+      if (o.tf !== tf || o.n.style.transform !== o.tfs) { o.tf = tf; o.n.style.transform = tf; o.tfs = o.n.style.transform; }
     }
     placeNeedle();
     fogDirty = true;
@@ -275,7 +286,7 @@
   let current = -1, mode = 'overview';
   function placeNeedle() {
     const l = Math.max(0.5, Math.min(TOTAL, state.len));
-    const p = probe.getPointAtLength(l), q = probe.getPointAtLength(Math.max(0, l - 2));
+    const p = ptAt(l), q = ptAt(Math.max(0, l - 2));
     const ang = Math.atan2(p.y - q.y, p.x - q.x) * 180 / Math.PI;
     needle.setAttribute('transform', `translate(${p.x} ${p.y}) rotate(${ang}) scale(${1.45 / cam.s}) translate(5 0)`);
   }
@@ -283,7 +294,7 @@
   // Где она на экране: остриё и направление (1.45 px на единицу иглы, остриё в x = 27 + 5).
   function mapNeedle() {
     const l = Math.max(0.5, Math.min(TOTAL, state.len));
-    const p = probe.getPointAtLength(l), q = probe.getPointAtLength(Math.max(0, l - 2));
+    const p = ptAt(l), q = ptAt(Math.max(0, l - 2));
     const a = Math.atan2(p.y - q.y, p.x - q.x), u = [Math.cos(a), Math.sin(a)];
     const [sx, sy] = toScreen(p.x, p.y);
     return { tip: [sx + u[0] * 46.4, sy + u[1] * 46.4], u };
@@ -343,7 +354,7 @@
   fogCv.after(bdCv);
   const bctx = bdCv.getContext('2d');
   let bdKey = '';
-  let fogDirty = true;
+  let fogDirty = true, fogEmpty = false;
 
   function makeFogTexture(N) {
     const c = document.createElement('canvas'); c.width = c.height = N;
@@ -379,8 +390,9 @@
       if (sx + r > 0 && sx - r < W && sy + r > 0 && sy - r < H) { any = true; break; }
     }
     fctx.setTransform(1, 0, 0, 1, 0, 0);
-    fctx.clearRect(0, 0, cw, ch);
-    if (!any || fog.density <= 0.01) { if (bdKey) { bctx.setTransform(1, 0, 0, 1, 0, 0); bctx.clearRect(0, 0, bdCv.width, bdCv.height); bdKey = ''; } return; }
+    // тумана не видно: холст чистим один раз, а не в каждом кадре (иначе браузер перерисовывал пустой слой постоянно)
+    if (!any || fog.density <= 0.01) { if (!fogEmpty) { fctx.clearRect(0, 0, cw, ch); fogEmpty = true; } if (bdKey) { bctx.setTransform(1, 0, 0, 1, 0, 0); bctx.clearRect(0, 0, bdCv.width, bdCv.height); bdKey = ''; } return; }
+    fctx.clearRect(0, 0, cw, ch); fogEmpty = false;
     if (fogDirty) {
       mctx.setTransform(1, 0, 0, 1, 0, 0); mctx.clearRect(0, 0, cw, ch);
       for (const b of fogBlobs) {
@@ -428,7 +440,12 @@
     bctx.drawImage(maskCv, 0, 0, bw, bh);
     bctx.globalCompositeOperation = 'source-over'; bctx.globalAlpha = 1;
   }
-  function fogLoop(time) { drawFog(time); requestAnimationFrame(fogLoop); }
+  // карта целиком под непрозрачным листом (вход, письмо, остановка, финал, развилка): туман не рисуем.
+  // Раньше он рисовался всё время и отнимал кадры у анимаций этих листов
+  const opaque = (n) => !!n && !n.hidden && (n.style.opacity === '' || +n.style.opacity >= 0.999);
+  const mapCovered = () => opaque(document.getElementById('lock')) || opaque(document.getElementById('intro'))
+    || opaque(document.querySelector('.stop')) || opaque(document.getElementById('finale')) || opaque(document.getElementById('fork'));
+  function fogLoop(time) { if (!mapCovered()) drawFog(time); requestAnimationFrame(fogLoop); }
 
   function fogTarget(i) { return i >= 10 ? 0.22 : i === 9 ? 0.6 : 1; }
 
@@ -448,7 +465,7 @@
       },
     });
   }
-  const camAtLen = (len) => { const p = probe.getPointAtLength(Math.max(0, Math.min(TOTAL, len))); return { x: p.x - focus.x / sT, y: p.y - focus.y / sT, s: sT }; };
+  const camAtLen = (len) => { const p = ptAt(Math.max(0, Math.min(TOTAL, len))); return { x: p.x - focus.x / sT, y: p.y - focus.y / sT, s: sT }; };
 
   // ---------- переходы между остановками ----------
   let moving = null;

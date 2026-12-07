@@ -269,6 +269,7 @@
     const lenAt = [0];
     { let d = `M${geo.pts[0][0]},${geo.pts[0][1]}`; for (const s of geo.segs) { d += s; probe.setAttribute('d', d); lenAt.push(probe.getTotalLength()); } probe.setAttribute('d', geo.d); }
     const stopLen = geo.stopIdx.map((i) => lenAt[i]);
+    const ptAt = window.pathTable(geo.d, lenAt).at;   // точки по длине таблицей (см. thread.js)
 
     // остановки
     const stopsG = el('g', { class: 'fk-stops' }, svg);
@@ -297,7 +298,7 @@
     const stopsGroup = stopsG;
 
     ui = {
-      svg, neat, stopsG: stopsGroup, reveal, thread, shadow, probe, TOTAL, stopLen, stops, tails, ends,
+      svg, neat, stopsG: stopsGroup, reveal, thread, shadow, probe, ptAt, TOTAL, stopLen, stops, tails, ends,
       sky: root.querySelector('.fk-sky'), night: root.querySelector('.fk-night'), dark: root.querySelector('.fk-dark'),
       caption: root.querySelector('.fk-caption'), month: root.querySelector('.fk-month'), name: root.querySelector('.fk-name'),
       title: root.querySelector('.fk-title'), chars: [...root.querySelectorAll('.fk-title span')], foot: root.querySelector('.fk-foot'),
@@ -325,7 +326,7 @@
     const s = Math.min((W - padX * 2) / (x1 - x0), (bottom - top) / Math.max(1, y1 - y0 + 60));
     frame = { x: (x0 + x1) / 2, y: (y0 + y1) / 2 - ((top + bottom) / 2 - H / 2) / s, s };
   }
-  const camAtLen = (len) => { const p = ui.probe.getPointAtLength(clamp(len, 0, ui.TOTAL)); return { x: p.x, y: p.y + (H * 0.06) / sTour, s: sTour }; };
+  const camAtLen = (len) => { const p = ui.ptAt(clamp(len, 0, ui.TOTAL)); return { x: p.x, y: p.y + (H * 0.06) / sTour, s: sTour }; };
 
   function applyCam() {
     const vw = W / cam.s, vh = H / cam.s;
@@ -367,7 +368,7 @@
   function drawTail(t, len, dir) {
     if (st.tail <= 0.001) { t.g.style.display = 'none'; return; }
     t.g.style.display = '';
-    const k = 1 / cam.s, P = ui.probe.getPointAtLength(clamp(len, 0, ui.TOTAL)), Q = ui.probe.getPointAtLength(clamp(len + dir * 2, 0, ui.TOTAL));
+    const k = 1 / cam.s, P = ui.ptAt(clamp(len, 0, ui.TOTAL)), Q = ui.ptAt(clamp(len + dir * 2, 0, ui.TOTAL));
     let tx = Q.x - P.x, ty = Q.y - P.y; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
     if (len >= ui.TOTAL - 0.5 && dir > 0) { tx = -tx; ty = -ty; }
     const nx = -ty * dir, ny = tx * dir;

@@ -32,8 +32,6 @@
       done = true; knob.style.transform = `translateX(${max()}px)`;
       animate(slide, { opacity: 0, duration: 400, delay: 200 });
       const total = 19991, from = 4 * 3600 + 51 * 60 + 52, o = { s: 0 };
-      // ночь медленно светлеет, пока идёт звонок
-      K.later(() => sh.root.classList.remove('is-night'), 2500);
       animate(o, { s: total, duration: K.REDUCE ? 0 : 9000, ease: 'inOutSine', onUpdate: () => {
         const s = Math.round(o.s); timer.textContent = `${pad2(Math.floor(s / 3600))}:${pad2(Math.floor(s / 60) % 60)}:${pad2(s % 60)}`;
         const c = (from + s) % 86400; clock.textContent = `16 ноября, ${pad2(Math.floor(c / 3600))}:${pad2(Math.floor(c / 60) % 60)}`;
@@ -48,16 +46,14 @@
   }
 
   window.STOP_PAGES[11] = { open(onClose) {
-    const sh = K.Shell({ title: 'Ноябрь 2026', steps: 5, onClose, cls: 'is-night' });
+    const sh = K.Shell({ title: 'Ноябрь 2026', steps: 3, onClose, cls: 'is-night' });
     K.run(sh, [
-      K.coverScene({ count: 'Остановка 12 из 12', name: 'Первая ночь на звонке', time: '04:52', place: '16 ноября', lead: 'В ноябре мы начали созваниваться ночами напролёт.', snow: 0, white: true }),
       cats, call,
-      K.chatScene({ night: false, groups: () => [
+      K.chatScene({ night: true, groups: () => [
         { sep: '17 ноября. Звонок длиной 8 часов 2 минуты', msgs: [TV('his', '12:35', { src: 'media/nov/01', words: W['01'], dur: 9 })] },
         { sep: '18 ноября', msgs: [T('his', '03:50', 'Ну се, не могу уснуть без тебя')] },
         { sep: '22 ноября', msgs: [T('her', '13:51', 'Просыпаюсь от звонка. … отвечаю а там твой голос🙃')] },
       ], gap: 800 }),
-      K.finalScene({ l1: 'Мы уже засыпаем вместе.', l2: 'Осталось встретиться.', note: 'Ноябрь пройден. Последняя точка на карте: Минск.', night: false }),
     ]);
   } };
 })();

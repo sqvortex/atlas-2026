@@ -183,8 +183,12 @@
   }
 
   // ---------- сценарий остановки: сцены по очереди ----------
+  // Обложек и экранов «месяц пройден» нет: лист начинается с первой сцены,
+  // а кнопка последней сцены возвращает на карту, и карта сама ведёт к следующему месяцу.
   function run(sh, scenes) {
     let idx = -1, cur = null;
+    const show = sh.showNext;
+    sh.showNext = (label) => show(label || (idx === scenes.length - 1 ? 'Вернуться к карте' : 'Дальше'));
     function go(i) {
       if (cur && cur.leave) cur.leave();
       const prevEl = sh.scenesEl.querySelector('.scene.is-active'), prev = cur;
@@ -194,22 +198,14 @@
       cur = scenes[i](el, sh);
       swap(sh, prevEl, prev, cur, el);
     }
-    sh.next.addEventListener('click', () => { if (idx < scenes.length - 1) go(idx + 1); else sh.close(); });
+    sh.next.addEventListener('click', () => { if (idx < scenes.length - 1) go(idx + 1); else { sh.done = true; sh.close(); } });
     go(0);
   }
   const T = (who, time, text) => message({ who, name: who === 'his' ? 'Владислав' : 'Лиза', time, text });
   const TV = (who, time, voice) => message({ who, name: who === 'his' ? 'Владислав' : 'Лиза', time, voice });
   const later = (fn, ms) => setTimeout(fn, REDUCE ? 0 : ms);
 
-  // типовые сцены
-  const coverScene = (c) => (el, sh) => {
-    el.innerHTML = `<div class="scene__pad"><div class="cover">
-      <p class="cover__count">${c.count}</p><h2 class="cover__name">${c.name}</h2>
-      <p class="cover__time">${c.time}</p><p class="cover__place">${c.place}</p>
-      <p class="cover__lead">${c.lead}</p></div></div>`;
-    const parts = el.querySelectorAll('.cover > *'); utils.set(parts, { opacity: 0 });
-    return { enter() { sh.root.classList.remove('on-photo'); sh.snow.set(c.snow ?? 0.2, c.white ? false : true); reveal(parts, 150, 260); later(() => sh.showNext(), 1800); } };
-  };
+  // типовая сцена: переписка
   // groups: [{ sep: 'дата', msgs: [message, ...] }]
   const chatScene = (c) => (el, sh) => {
     el.innerHTML = `<div class="scene__pad"><div class="quote">${c.title ? `<p class="quote__time">${c.title}</p>` : ''}</div></div>`;
@@ -234,11 +230,5 @@
       leave() { stopAllVoices(); },
     };
   };
-  const finalScene = (c) => (el, sh) => {
-    el.innerHTML = `<div class="scene__pad"><div class="final"><p class="final__line">${c.l1}</p><p class="final__line">${c.l2}</p><p class="final__note">${c.note}</p></div></div>`;
-    const parts = el.querySelectorAll('.final > *'); utils.set(parts, { opacity: 0 });
-    return { theme: c.night === false ? 'day' : undefined, enter() { if (c.night === false) sh.root.classList.remove('is-night'); sh.root.classList.remove('on-photo'); sh.snow.set(c.snow ?? 0, true); reveal(parts, 200, 700); later(() => sh.showNext('Вернуться к карте'), 2000); } };
-  };
-
-  window.StopKit = { Shell, voice, message, reveal, noiseCanvas, stopAllVoices, REDUCE, run, swap, T, TV, later, coverScene, chatScene, finalScene };
+  window.StopKit = { Shell, voice, message, reveal, noiseCanvas, stopAllVoices, REDUCE, run, swap, T, TV, later, chatScene };
 })();

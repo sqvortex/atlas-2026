@@ -40,6 +40,9 @@
     svgEl('feTurbulence', { type: 'fractalNoise', baseFrequency: '.9', numOctaves: 2, seed: 7, result: 'n' }, f);
     svgEl('feDisplacementMap', { in: 'SourceGraphic', in2: 'n', scale: 5 }, f);
     svgEl('feGaussianBlur', { stdDeviation: '.7' }, f);
+    // один фильтр на всю группу, а не на каждый росчерк: результат тот же (шум общий, в координатах листа),
+    // а рисуется он один раз вместо нескольких десятков (замер: тяжёлый кадр при открытии декабря)
+    const gg = svgEl('g', { filter: 'url(#decSmudge)' }, svg);
     let y = 12;
     while (y < H - 46) {
       const her = rnd() > .5, w = W * (.38 + rnd() * .38), x0 = her ? 6 : W - w - 6, lines = rnd() > .7 ? 2 : 1;
@@ -47,9 +50,9 @@
       for (let l = 0; l < lines; l++) {
         let d = `M${x0} ${y + l * 13}`, x = x0; const lw = l === lines - 1 ? w * (.5 + rnd() * .5) : w;
         while (x < x0 + lw) { const dx = 4 + rnd() * 7; d += ` q${dx / 2} ${(rnd() - .5) * 7} ${dx} ${(rnd() - .5) * 2}`; x += dx; if (rnd() > .86) { x += 6; d += ' m6 0'; } }
-        svgEl('path', { d, class: 'dec__ghost', 'stroke-width': 1.5, opacity: (.85 - fade * .45).toFixed(2), filter: 'url(#decSmudge)' }, svg);
+        svgEl('path', { d, class: 'dec__ghost', 'stroke-width': 1.5, opacity: (.85 - fade * .45).toFixed(2) }, gg);
       }
-      svgEl('rect', { x: x0 - 8, y: y - 9, width: w + 16, height: 14 + (lines - 1) * 13, rx: 7, fill: '#EEF2F1', opacity: (.18 + fade * .4).toFixed(2), filter: 'url(#decSmudge)' }, svg);
+      svgEl('rect', { x: x0 - 8, y: y - 9, width: w + 16, height: 14 + (lines - 1) * 13, rx: 7, style: 'fill: var(--snow)', opacity: (.18 + fade * .4).toFixed(2) }, gg);
       y += 24 + (lines - 1) * 13 + rnd() * 14;
     }
   }
@@ -110,7 +113,7 @@
     utils.set([...top, draft, kb], { opacity: 0 });
     return {
       enter() {
-        sh.root.classList.remove('on-photo'); sh.snow.set(0.15, true);
+        sh.root.classList.remove('on-photo'); sh.root.classList.add('is-night'); sh.snow.set(0.15, false);
         requestAnimationFrame(() => ghosts(el.querySelector('.dec__erased svg')));
         K.reveal([...top], 150, 220);
         animate([draft, kb], { opacity: [0, 1], translateY: [16, 0], duration: K.REDUCE ? 0 : 600, delay: stagger(150, { start: K.REDUCE ? 0 : 1000 }), ease: 'outCubic' });
@@ -119,7 +122,6 @@
   }
 
   // сцена 2: отправлено — через секунду прилетает его 🔥 и садится реакцией; по центру вышивается огонёк;
-  // дальше она ведёт пальцем по нитке до иголки — и переходит к Новому году
   const FLAME = 'M0 78 C-40 78 -60 50 -56 16 C-53 -10 -38 -26 -32 -52 C-20 -40 -16 -26 -16 -14 C-6 -40 6 -70 2 -104 C40 -80 60 -40 56 6 C53 48 36 78 0 78 Z';
   const CORE = 'M0 70 C-20 70 -30 54 -28 36 C-26 22 -16 12 -12 -4 C-2 6 4 16 4 26 C10 20 12 12 12 4 C24 18 26 40 22 52 C18 64 10 70 0 70 Z';
   let flameN = 0, threadY = 0; // threadY — где нить уходит за правый край; на следующем экране она входит слева на той же высоте
@@ -149,8 +151,7 @@
       <div class="dec2__sent"><p>${esc(MSG)}</p><small>16:07 · отправлено</small><span class="dec2__react"></span></div>
       <div class="dec2__sky"><svg aria-hidden="true" viewBox="-200 -150 400 300"></svg><p class="dec2__reply">Владик<b>ответил огоньком</b></p></div>
       <div class="dec2__after"><h2>Так всё и началось</h2><p>Ты просилась обратно на&nbsp;сервер. А&nbsp;вернулась ко&nbsp;мне.</p></div></div>
-      <svg class="dec2__trace" aria-hidden="true"></svg>
-      <p class="dec2__hint">Веди по ниточке пальчиком →</p>`;
+`;
     const svg = el.querySelector('.dec2__sky svg'), rnd = seeded(2025);
     const defs = svgEl('defs', {}, svg);
     const rg = svgEl('radialGradient', { id: 'decGlow' }, defs);
@@ -160,7 +161,7 @@
     const glow = svgEl('circle', { cy: -4, r: 140, fill: 'url(#decGlow)', opacity: 0 }, svg);
     const dots = [];
     for (let i = 0; i < 60; i++) { const r = 80 + rnd() * 110, a = rnd() * Math.PI * 2, m = rnd();
-      dots.push(svgEl('circle', { cx: Math.cos(a) * r * 1.15, cy: Math.sin(a) * r * .8 - 10, r: m > .9 ? 1.6 : m > .6 ? 1 : .6, fill: '#1E2C40', opacity: 0, 'data-o': m > .6 ? .8 : .45 }, svg)); }
+      dots.push(svgEl('circle', { cx: Math.cos(a) * r * 1.15, cy: Math.sin(a) * r * .8 - 10, r: m > .9 ? 1.6 : m > .6 ? 1 : .6, fill: '#EEF2F1', opacity: 0, 'data-o': m > .6 ? .8 : .45 }, svg)); }
     // гладь: параллельные косые стежки внутри контура (через clipPath), снизу вверх; тёплые нитки
     const stitches = [], art = svgEl('g', { transform: 'translate(0 30) scale(.88)' }, svg), flick = svgEl('g', { class: 'dec2__flick' }, art);
     function satin(id, d, color, angle, step, y0, y1) {
@@ -176,8 +177,8 @@
     const outline = svgEl('path', { d: FLAME, fill: 'none', stroke: '#7C1428', 'stroke-width': 1.2, 'stroke-linejoin': 'round' }, flick);
 
     const reply = el.querySelector('.dec2__reply'), after = [...el.querySelectorAll('.dec2__after > *')], sentEl = el.querySelector('.dec2__sent');
-    const react = el.querySelector('.dec2__react'), hint = el.querySelector('.dec2__hint'), trace = el.querySelector('.dec2__trace');
-    utils.set([reply, ...after, react, hint], { opacity: 0 });
+    const react = el.querySelector('.dec2__react');
+    utils.set([reply, ...after, react], { opacity: 0 });
     const lfs = [], timers = [];
     const at = (fn, ms) => timers.push(setTimeout(fn, K.REDUCE ? 0 : ms));
 
@@ -199,101 +200,9 @@
         } });
     }
 
-    // нить: от вышитого огонька уходит вправо за край экрана; по мере того как она ведёт пальцем,
-    // сцена едет навстречу — влево, а следом справа выезжает Новый год, нить продолжается там
-    let pts = [], prog = 0, total = 0, line = null, ndl = null, bead = null, done = false, armed = false, W = 0;
-    const sway = { a: 0 }; // откуда идёт нить — от огонька; пока её не ведут, кончик с иглой чуть покачивается
-    const page = el.querySelector('.dec2');
-    function buildThread() {
-      const er = el.getBoundingClientRect(); W = er.width; const H = er.height;
-      trace.setAttribute('viewBox', `0 0 ${W} ${H}`);
-      const fr = outline.getBoundingClientRect();
-      const sx = fr.right - er.left - fr.width * .2, sy = fr.bottom - er.top - fr.height * .16, R = W - sx;
-      threadY = sy - 6;
-      const d = `M${sx} ${sy} C ${sx + 34} ${sy + 34}, ${sx + R * .45} ${sy + 4}, ${sx + R * .62} ${sy - 18} S ${sx + R * .9} ${sy - 40}, ${W + 40} ${sy - 6}`;
-      const guide = svgEl('path', { d, class: 'dec2__dash' }, trace); // пунктир-разметка: где шить
-      total = guide.getTotalLength();
-      for (let s = 0; s <= total; s += 3) { const p = guide.getPointAtLength(s); pts.push([p.x, p.y, s]); }
-      bead = svgEl('circle', { class: 'dec2__bead', cx: sx, cy: sy, r: 10 }, trace); // мягкое пятно-подсказка под иглой
-      line = rope(trace); ndl = needle(trace);
-      // нить уже вдета: короткий хвостик от огонька до ушка иглы
-      prog = 5; render();
-      const safeB = parseFloat(getComputedStyle(el).getPropertyValue('--safe-b')) || 0;
-      hint.style.top = (H - safeB - 64) + 'px';
-      utils.set(trace, { opacity: 0 });
-    }
-    let pulse = null, swayA = null;
-    // рисует пройденную часть нити по разметке; ближе к игле нить чуть провисает и отстаёт, как настоящая
-    function render() {
-      const i = Math.max(2, prog), tip = pts[i];
-      const k = tracking ? 0 : Math.sin(sway.a * Math.PI * 2);
-      const body = pts.slice(0, i + 1).map((p, j) => { const w = Math.max(0, 1 - (i - j) / 14); return [p[0], p[1] + w * w * (2.2 + k * 1.6)]; });
-      const back = pts[Math.max(0, i - 4)];
-      const ang = angOf(back[0], back[1], tip[0], tip[1]) + k * 7;
-      body[body.length - 1] = [tip[0], tip[1]];
-      line.set(poly(body));
-      ndl.at(tip[0], tip[1], ang);
-      bead.setAttribute('cx', f1(tip[0] + Math.cos(ang * Math.PI / 180) * 14)); bead.setAttribute('cy', f1(tip[1] + Math.sin(ang * Math.PI / 180) * 14));
-    }
-    function arm() {
-      armed = true;
-      animate(trace, { opacity: [0, 1], duration: 700 });
-      animate(hint, { opacity: [0, 1], translateY: [6, 0], duration: 600, delay: 300 });
-      if (!K.REDUCE) {
-        pulse = animate(bead, { r: [9, 15, 9], opacity: [.5, .12, .5], duration: 1400, loop: true, ease: 'inOutSine' });
-        // игла не качается (просьба Владислава 06.12: нить и игла не дрожат); зовёт только круг-бусина
-      }
-      idle(20000); // запасной выход, если палец не попадает
-    }
-    const shift = 0;
-    // «Дальше» появляется, если нить застряла: 20 с без касаний или 7 с после того, как палец остановился
-    let idleT = 0;
-    function idle(ms) { clearTimeout(idleT); idleT = setTimeout(() => { if (!done) sh.showNext(); }, K.REDUCE ? 0 : ms); }
-    function setProg(i, fingerX) {
-      prog = i; const s = pts[i][2];
-      render();
-      // экран не ездит за пальцем (текст обрезался слева): сцена целиком уезжает влево только в конце нити
-      const f = s / total;
-      // у правого края экрана нить считается доведённой: последний кусок уходит за край, пальцем его не достать
-      if (f > .93 || pts[i][0] > W - 44) finish(); else idle(7000);
-    }
-    let tracking = false;
-    function onMove(e) {
-      if (!armed || done) return;
-      const r = el.getBoundingClientRect(), x = e.clientX - r.left - shift, y = e.clientY - r.top;
-      let best = -1, bd = 48 * 48;
-      const hi = Math.min(pts.length - 1, prog + 60);
-      for (let i = Math.max(0, prog - 8); i <= hi; i++) { const dx = pts[i][0] - x, dy = pts[i][1] - y, dd = dx * dx + dy * dy; if (dd < bd) { bd = dd; best = i; } }
-      if (best > prog) {
-        if (!tracking) { tracking = true; if (pulse) pulse.pause(); if (swayA) swayA.pause(); animate(bead, { opacity: 0, r: 6, duration: 300 }); animate(hint, { opacity: 0, duration: 400 }); }
-        setProg(best);
-      }
-    }
-    function finish() {
-      if (done) return; done = true; clearTimeout(idleT); sh.hideNext();
-      const D = K.REDUCE ? 0 : 1;
-      prog = pts.length - 1; render();
-      // «оп» — сцена уезжает влево, следующая выезжает справа
-      animate([page, trace], { translateX: -W * 1.05, duration: 520 * D, ease: 'inCubic', onComplete: () => {
-        utils.set(el, { opacity: 0 });
-        sh.next.click();
-        setTimeout(() => {
-          const nx = sh.scenesEl.querySelector('.scene.is-active');
-          if (nx && nx !== el) animate(nx, { translateX: [W * .35, 0], duration: 700 * D, ease: 'outCubic' });
-        }, 0);
-      } });
-    }
-    el.addEventListener('pointerdown', (e) => { onMove(e); });
-    el.addEventListener('pointermove', onMove);
-    // палец отпустили (или жест перехватил браузер) на большей части пути — нить дотягивается сама
-    const onUp = () => { if (armed && !done && tracking && pts[prog][2] / total > .6) finish(); };
-    el.addEventListener('pointerup', onUp);
-    el.addEventListener('pointercancel', onUp);
-
     return {
       enter() {
-        window.THREAD && THREAD.yieldScene();   // своя нить сцены: общая игла уходит под бумагу
-        sh.snow.set(0.2, true);
+        sh.root.classList.add('is-night'); sh.snow.set(0.2, false);
         const D = K.REDUCE ? 0 : 1;
         animate(sentEl, { opacity: [0, 1], duration: 300 * D });
         at(flyReaction, 1000);
@@ -313,9 +222,9 @@
           lfs.push({ stop: () => { a1.pause(); a2.pause(); } });
         }, tEnd + 1300);
         K.reveal(after, (tEnd + 1300) * D, 700);
-        at(() => { buildThread(); arm(); }, tEnd + 3000);
+        at(() => sh.showNext(), tEnd + 2800);
       },
-      leave() { timers.forEach(clearTimeout); clearTimeout(idleT); lfs.forEach((l) => l.stop && l.stop()); if (pulse) pulse.pause(); if (swayA) swayA.pause(); },
+      leave() { timers.forEach(clearTimeout); lfs.forEach((l) => l.stop && l.stop()); },
     };
   }
 
@@ -492,13 +401,8 @@
   }
 
   function open(onClose) {
-    const sh = K.Shell({ title: 'Декабрь 2025', steps: 4, onClose });
-    K.run(sh, [
-      typing,
-      flame,
-      night,
-      K.finalScene({ l1: 'Год назад тебе было не с кем праздновать.', l2: 'В этот раз я рядом, пусть и за 1 077 км.', note: 'Декабрь пройден. Нить идёт дальше, к январю.', snow: 0.3, night: false }),
-    ]);
+    const sh = K.Shell({ title: 'Декабрь 2025', steps: 3, onClose, cls: 'is-night' });
+    K.run(sh, [typing, flame, night]);
   }
   window.STOP_PAGES[0] = { open };
 })();

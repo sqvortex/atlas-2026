@@ -6,7 +6,7 @@
    Кто зовёт:
    - lock.js: после верного слова игла выходит из Нижнего на компасе и уходит в нитку конверта;
    - guide.js: от конверта до «Начать путь» и дротиком в Нижний на карте (дальше ведёт игла карты);
-   - kit.js (Shell): каждая остановка — игла впивается в карту, выходит на листе, ведёт к «Дальше»;
+   - kit.js (Shell): каждая остановка — игла впивается в карту и уходит под лист (на листе её нет);
    - app.js: передаёт точку иглы карты (THREAD.origin) и возвращает иглу карты после остановки. */
 (() => {
   'use strict';
@@ -19,6 +19,38 @@
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const wait = (ms) => new Promise((r) => setTimeout(r, D(ms)));
   const norm = (x, y) => { const l = Math.hypot(x, y) || 1; return [x / l, y / l]; };
+
+  // Точки пути по длине — таблицей. Путь «M x y C … C …» (кубические кривые) раскладывается один раз;
+  // браузерный getPointAtLength в каждом кадре был самым дорогим вызовом анимаций иглы и камеры (замер).
+  // fit — длины на стыках сегментов, посчитанные браузером: тогда точки на стыках (остановки) совпадают с ними.
+  window.pathTable = (d, fit) => {
+    const n = d.match(/-?\d+(?:\.\d+)?/g).map(Number), N = 48, xs = [n[0]], ys = [n[1]], ls = [0];
+    let x0 = n[0], y0 = n[1], base = 0;
+    for (let i = 2, seg = 0; i + 5 < n.length; i += 6, seg++) {
+      const ax = n[i], ay = n[i + 1], bx = n[i + 2], by = n[i + 3], cx = n[i + 4], cy = n[i + 5], sl = [];
+      let px = x0, py = y0, acc = 0;
+      for (let j = 1; j <= N; j++) {
+        const t = j / N, u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, e = t * t * t;
+        const x = a * x0 + b * ax + c * bx + e * cx, y = a * y0 + b * ay + c * by + e * cy;
+        acc += Math.hypot(x - px, y - py); xs.push(x); ys.push(y); sl.push(acc); px = x; py = y;
+      }
+      const L0 = fit ? fit[seg] : base, k = fit && acc ? (fit[seg + 1] - fit[seg]) / acc : 1;
+      sl.forEach((v) => ls.push(L0 + v * k));
+      base = L0 + acc * k; x0 = cx; y0 = cy;
+    }
+    const cnt = ls.length, L = ls[cnt - 1];
+    return {
+      L,
+      at(l) {
+        if (!(l > 0)) return { x: xs[0], y: ys[0] };
+        if (l >= L) return { x: xs[cnt - 1], y: ys[cnt - 1] };
+        let lo = 0, hi = cnt - 1;
+        while (hi - lo > 1) { const m = (lo + hi) >> 1; if (ls[m] <= l) lo = m; else hi = m; }
+        const f = (l - ls[lo]) / ((ls[hi] - ls[lo]) || 1);
+        return { x: xs[lo] + (xs[hi] - xs[lo]) * f, y: ys[lo] + (ys[hi] - ys[lo]) * f };
+      },
+    };
+  };
 
   // игла как на карте: ушко в (0.6, 0), остриё в (28, 0), масштаб 1.45
   const NK = 1.45, NL = (28 - 0.6) * NK;
@@ -121,8 +153,7 @@
     // первая контрольная точка — по текущему направлению иглы, чтобы не было излома
     const lead = [start[0] - st.u[0] * 30, start[1] - st.u[1] * 30];
     // путь без первого (служебного) сегмента
-    probe.setAttribute('d', curveFrom(lead, P));
-    const L = probe.getTotalLength();
+    const path = window.pathTable(curveFrom(lead, P)), L = path.L;
     if (L < 1) return Promise.resolve();
     const dur = o.dur != null ? o.dur : clamp(420 + L * 2.1, 600, 2600);
     const s = { l: 0 };
@@ -130,14 +161,14 @@
     // Так игла поворачивает плавно, как вагончик по рельсам, ушко всегда лежит на нити, и нить выходит
     // ровно из ушка, без заносов и рывков на поворотах. До старта путь продолжает прежнее направление иглы.
     const u0 = st.u.slice(), nl = NL * st.sc;
-    const eyeAt = (l) => (l >= nl ? probe.getPointAtLength(l - nl) : { x: start[0] - u0[0] * (nl - l), y: start[1] - u0[1] * (nl - l) });
+    const eyeAt = (l) => (l >= nl ? path.at(l - nl) : { x: start[0] - u0[0] * (nl - l), y: start[1] - u0[1] * (nl - l) });
     return play(s, {
       l: L, duration: dur, ease: o.ease || 'inOutSine',
       onUpdate: () => {
         if (g !== gen) return;
-        const p = probe.getPointAtLength(s.l), q = eyeAt(s.l);
+        const p = path.at(s.l), q = eyeAt(s.l);
         if (nl > 0.5 && Math.hypot(p.x - q.x, p.y - q.y) > 0.5) st.u = norm(p.x - q.x, p.y - q.y);
-        else { const a = probe.getPointAtLength(Math.min(L, s.l + 1.5)), b = probe.getPointAtLength(Math.max(0, s.l - 1.5)); if (Math.hypot(a.x - b.x, a.y - b.y) > 0.2) st.u = norm(a.x - b.x, a.y - b.y); }
+        else { const a = path.at(Math.min(L, s.l + 1.5)), b = path.at(Math.max(0, s.l - 1.5)); if (Math.hypot(a.x - b.x, a.y - b.y) > 0.2) st.u = norm(a.x - b.x, a.y - b.y); }
         st.tip = [p.x, p.y];
         record();
       },
@@ -266,102 +297,38 @@
   function themeOf(root) { return root.classList.contains('is-fog') ? 'th--fog' : root.classList.contains('is-night') ? 'th--night' : ''; }
 
   // ---------- остановки (kit.js Shell) ----------
-  // ход: игла карты впивается в карту → выходит на листе остановки в том же месте → стежок к левому полю →
-  // выходит у нижнего края и ведёт к «Дальше». «Дальше» — игла протыкает кнопку, выходит на следующей сцене.
+  // Игла видна только в переходе: при открытии листа игла карты впивается в карту и уходит под бумагу.
+  // На самом листе иглы и нити нет (вдоль левого края она отвлекала от текста). Назад на карту её выводит app.js.
   let S = null;
   const queue = (fn) => { const s = S; s.q = s.q.then(() => (s === S && !s.closing ? fn() : null)).catch((e) => console.warn('THREAD', e)); return s.q; };
-  function footY(sh) {
-    const r = sh.next.getBoundingClientRect();
-    let ty = 0; try { ty = new DOMMatrixReadOnly(getComputedStyle(sh.next).transform).m42 || 0; } catch (e) { /* ok */ }
-    return r.top + r.height / 2 - ty;
-  }
-  // игла ждёт у левого поля под шапкой (остриё вниз), к «Дальше» идёт вниз по полю
-  const topPt = (sh) => { const t = sh.root.querySelector('.stop__top'); return [15, (t ? t.getBoundingClientRect().bottom : 70) + 10]; };
-  function btnPt(sh) { const r = sh.next.getBoundingClientRect(); return [r.left - 9, footY(sh)]; }
-  function toBtn(sh) {
-    const b = btnPt(sh), x = 15, tip = st.tip;
-    const pts = [];
-    if (tip[1] < b[1] - 90) pts.push([x, b[1] - 64]);
-    pts.push([x + 26, b[1] - 3], [b[0] - 40, b[1]], b);
-    return pts;
-  }
-  // игла выходит у левого поля и делает короткий стежок вниз: из прокола виден хвостик нити, она не «висит без нити»
-  async function standby(sh) {
-    const p = topPt(sh);
-    await emerge(p, [0, 1]);
-    await moveAlong([[p[0], p[1] + NL + 24]], { dur: 520, ease: 'outSine' });
-  }
-  async function comeUp(sh) {
-    if (!st.shown) await standby(sh);
-    await moveAlong(toBtn(sh), { dur: 1400 });
-  }
-  const activeScene = (sh) => sh.scenesEl.querySelector('.scene.is-active') || sh.scenesEl.lastElementChild || sh.root;
 
   function attachShell(sh) {
     build(); gen++;
     const origin = THREAD.origin; THREAD.origin = null;
-    S = { sh, q: Promise.resolve(), closing: false, yielded: false, wantBtn: false, atBtn: false };
+    S = { sh, q: Promise.resolve(), closing: false, yielded: false };
     const s = S;
     clear(); st.shown = false;
     setTheme(themeOf(sh.root));
     s.mo = new MutationObserver(() => setTheme(themeOf(sh.root)));
     s.mo.observe(sh.root, { attributes: true, attributeFilter: ['class'] });
-
     queue(async () => {
-      if (origin) {
-        // игла карты (та же самая) впивается в карту, пока проявляется лист остановки,
-        // и под бумагой уходит к левому полю: поперёк заголовка остановки она больше не идёт
-        placeAt(origin.tip, origin.u);
-        await dive({ dur: 320 });
-        clear();
-        await wait(260);
-      }
-      if (s.yielded) return;
-      await standby(sh);
-      if (s.wantBtn && !s.yielded) { await moveAlong(toBtn(sh), { dur: 1400 }); s.atBtn = true; }
+      if (!origin) return;
+      placeAt(origin.tip, origin.u);
+      await dive({ dur: 320 });
+      clear();
     });
-
-    const show = sh.showNext;
-    sh.showNext = function (...a) {
-      show.apply(this, a);
-      s.wantBtn = true;
-      queue(async () => {
-        s.yielded = false;
-        if (s.atBtn) return;
-        await comeUp(sh);
-        s.atBtn = true;
-      });
-    };
-    // «Дальше»: игла протыкает кнопку (стежки уходят вместе со сценой) и выходит уже на новой сцене
-    sh.next.addEventListener('click', () => {
-      if (s !== S || s.closing) return;
-      s.wantBtn = false; s.atBtn = false;
-      if (st.shown) { commit(activeScene(sh), { toTip: true }); dive({ dur: 260 }); }
-      const g0 = gen;
-      setTimeout(() => queue(async () => {
-        if (g0 !== gen || s.yielded || s.closing || st.shown) return;
-        await standby(sh);
-        if (s.wantBtn && !s.atBtn) { await moveAlong(toBtn(sh), { dur: 1400 }); s.atBtn = true; }
-      }), D(620));
-    }, true);
-
     const close = sh.close;
     sh.close = function (...a) {
       if (s.closing) return;
       s.closing = true; s.mo.disconnect();
-      if (st.shown) { commit(sh.root, { toTip: true }); dive({ dur: 300 }).then(() => { if (S === s) hide(); }); }
-      else hide();
+      if (st.shown) dive({ dur: 300 }).then(() => { if (S === s) hide(); }); else hide();
       return close.apply(this, a);
     };
   }
   /** Сцена со своей нитью (декабрь, январь, февраль): игла уходит под бумагу, пока сцена ведёт свою нить. */
   function yieldScene() {
     if (!S) return;
-    const s = S; s.yielded = true; s.atBtn = false;
-    queue(async () => {
-      if (!s.yielded) return;
-      if (st.shown) { commit(activeScene(s.sh), { toTip: true }); await dive({ dur: 300 }); }
-    });
+    S.yielded = true;
   }
 
   window.THREAD = {

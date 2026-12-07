@@ -8,41 +8,9 @@
   const LIZA = 'Лиза', VLAD = 'Владислав';
 
   function open(onClose) {
-    const sh = K.Shell({ title: 'Январь 2026', steps: 5, onClose });
-    const scenes = [cover, blizzard, alive, heater, final];
-    let idx = -1, cur = null;
-
-    function go(i) {
-      if (cur && cur.leave) cur.leave();
-      const prevEl = sh.scenesEl.querySelector('.scene.is-active'), prev = cur;
-      sh.hideNext(); idx = i; sh.step(i);
-      const el = document.createElement('div'); el.className = 'scene';
-      sh.scenesEl.appendChild(el);
-      cur = scenes[i](el, sh);
-      K.swap(sh, prevEl, prev, cur, el);   // фон листа меняется до появления сцены, без серого перехода
-    }
-    sh.next.addEventListener('click', () => { if (idx < scenes.length - 1) go(idx + 1); else sh.close(); });
-    go(0);
-  }
-
-  // ---------- 1. обложка ----------
-  function cover(el, sh) {
-    el.innerHTML = `<div class="scene__pad"><div class="cover">
-      <p class="cover__count">Остановка 2 из 12</p>
-      <h2 class="cover__name">Метель на&nbsp;остановке</h2>
-      <p class="cover__time">05:30</p>
-      <p class="cover__place">8 января, Нижний Новгород</p>
-      <p class="cover__lead">Ночью мы играли почти до пяти. А в половине шестого ты уже ехала на работу, в метель.</p>
-    </div></div>`;
-    const parts = el.querySelectorAll('.cover > *');
-    utils.set(parts, { opacity: 0 });
-    return {
-      enter() {
-        sh.root.classList.remove('on-photo'); sh.snow.set(0.55, true);
-        K.reveal(parts, 150, 260);
-        setTimeout(() => sh.showNext(), K.REDUCE ? 0 : 1800);
-      },
-    };
+    // весь январь — один тёмный лист: метель, утро, вечер на фото остановки
+    const sh = K.Shell({ title: 'Январь 2026', steps: 3, onClose, cls: 'is-night' });
+    K.run(sh, [blizzard, alive, heater]);
   }
 
   // ---------- 2. спичка в метель: чиркнуть, держать огонёк, найти дорогу ----------
@@ -280,16 +248,14 @@
     };
   }
 
-  // ---------- 4. вечер: лобовое стекло, иней тает под тёплым огоньком ----------
+  // ---------- 4. вечер: фото остановки, печка починена, голос радостный ----------
   function heater(el, sh) {
     el.innerHTML = `<div class="jw">
-      <img class="jw__img" src="${M}stop.jpg" alt="Остановка вечером 8 января"><canvas class="jw__cv"></canvas>
+      <img class="jw__img" src="${M}stop.jpg" alt="Остановка вечером 8 января"><div class="jw__veil"></div>
       <div class="jw__head"><p class="jm__date">8 января 2026 · <b>вечер</b></p><p class="jm__time">20:25</p>
-        <p class="jm__sub">Печку ты починила сама. Отогрей стекло.</p></div>
-      <p class="jw__hint">Веди огоньком по стеклу</p>
+        <p class="jm__sub">Печку ты починила сама.</p></div>
       <div class="sheet"><div class="thread"></div></div></div>`;
-    const root = el.querySelector('.jw'), cv = el.querySelector('canvas'), ctx = cv.getContext('2d');
-    const hint = el.querySelector('.jw__hint'), sheet = el.querySelector('.sheet'), thread = el.querySelector('.thread');
+    const sheet = el.querySelector('.sheet'), thread = el.querySelector('.thread'), head = el.querySelectorAll('.jw__head > *');
     const msgs = [
       K.message({ who: 'her', name: LIZA, time: '20:25', voice: V('11', 3.5) }),
       K.message({ who: 'his', name: VLAD, time: '20:29', text: 'У тебя вообще другой голос)' }),
@@ -297,128 +263,21 @@
       K.message({ who: 'her', name: LIZA, time: '20:31', voice: V('14', 6.4) }),
     ];
     msgs.forEach((m) => thread.appendChild(m.el));
-    let W = 0, H = 0, dpr = 1, frost = null, fctx = null, raf = 0, alive = true, done = false, pid = null, last = null, strokes = 0;
-    let gx = -100, gy = -100, glow = 0, drips = [];
-
-    function makeFrost() {
-      dpr = Math.min(devicePixelRatio || 1, 2); W = cv.clientWidth; H = cv.clientHeight;
-      cv.width = W * dpr; cv.height = H * dpr;
-      frost = document.createElement('canvas'); frost.width = cv.width; frost.height = cv.height;
-      fctx = frost.getContext('2d'); fctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      fctx.fillStyle = 'rgba(214,226,232,0.95)'; fctx.fillRect(0, 0, W, H);
-      const tex = K.noiseCanvas(256, [250, 252, 253], 0.3, 0.55);
-      fctx.globalAlpha = 0.85; fctx.fillStyle = fctx.createPattern(tex, 'repeat'); fctx.fillRect(0, 0, W, H); fctx.globalAlpha = 1;
-      fctx.strokeStyle = 'rgba(255,255,255,.8)'; fctx.lineCap = 'round';
-      const branch = (x, y, a, len, wd, d) => {
-        if (d > 5 || len < 4) return;
-        const x2 = x + Math.cos(a) * len, y2 = y + Math.sin(a) * len;
-        fctx.lineWidth = wd; fctx.beginPath(); fctx.moveTo(x, y); fctx.lineTo(x2, y2); fctx.stroke();
-        const n = 2 + (Math.random() * 2 | 0);
-        for (let k = 0; k < n; k++) { const t = 0.4 + Math.random() * 0.6; branch(x + (x2 - x) * t, y + (y2 - y) * t, a + (Math.random() - 0.5) * 1.6, len * (0.45 + Math.random() * 0.25), wd * 0.7, d + 1); }
-      };
-      for (let k = 0; k < 40; k++) {
-        const e = Math.random() * 4 | 0, x = e === 1 ? W : e === 3 ? 0 : Math.random() * W, y = e === 0 ? 0 : e === 2 ? H : Math.random() * H;
-        branch(x, y, Math.atan2(H * 0.4 - y, W / 2 - x) + (Math.random() - 0.5) * 1.2, 50 + Math.random() * 70, 1.5, 0);
-      }
-    }
-    function melt(x, y, r) {
-      fctx.globalCompositeOperation = 'destination-out';
-      const steps = last ? Math.ceil(Math.hypot(x - last.x, y - last.y) / 8) : 1;
-      for (let s = 1; s <= steps; s++) {
-        const px = last ? last.x + (x - last.x) * s / steps : x, py = last ? last.y + (y - last.y) * s / steps : y;
-        const g = fctx.createRadialGradient(px, py, 0, px, py, r);
-        g.addColorStop(0, 'rgba(0,0,0,.55)'); g.addColorStop(0.6, 'rgba(0,0,0,.25)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-        fctx.fillStyle = g; fctx.fillRect(px - r, py - r, r * 2, r * 2);
-      }
-      fctx.globalCompositeOperation = 'source-over';
-      last = { x, y };
-      if (Math.random() < 0.12) drips.push({ x: x + (Math.random() - 0.5) * r, y: y + r * 0.6, l: 0, max: 14 + Math.random() * 30, a: 1 });
-      if (++strokes % 14 === 0) check();
-    }
-    function check() {
-      const d = fctx.getImageData(0, 0, frost.width, frost.height).data; let clear = 0, n = 0;
-      for (let i = 3; i < d.length; i += 4 * 101) { n++; if (d[i] < 110) clear++; }
-      if (clear / n > 0.4) finish();
-    }
-    function frame(t) {
-      if (!alive) return; raf = requestAnimationFrame(frame);
-      glow += ((pid !== null && !done ? 1 : 0) - glow) * 0.15;
-      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); ctx.drawImage(frost, 0, 0);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      // тёплый воздух снизу и огонёк под пальцем
-      const wa = ctx.createLinearGradient(0, H, 0, H * 0.45); wa.addColorStop(0, 'rgba(243,181,98,.16)'); wa.addColorStop(1, 'rgba(243,181,98,0)');
-      ctx.fillStyle = wa; ctx.fillRect(0, 0, W, H);
-      if (glow > 0.02) {
-        const r = 70 * (1 + Math.sin(t / 110) * 0.05);
-        const g = ctx.createRadialGradient(gx, gy, 0, gx, gy, r);
-        g.addColorStop(0, `rgba(255,236,200,${0.75 * glow})`); g.addColorStop(0.25, `rgba(243,181,98,${0.4 * glow})`); g.addColorStop(1, 'rgba(243,181,98,0)');
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(gx, gy, r, 0, 7); ctx.fill();
-      }
-      for (let i = drips.length - 1; i >= 0; i--) {
-        const p = drips[i]; p.l = Math.min(p.max, p.l + 0.5); if (p.l >= p.max) p.a -= 0.01; if (p.a <= 0) { drips.splice(i, 1); continue; }
-        ctx.strokeStyle = `rgba(255,255,255,${0.5 * p.a})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + 0.4, p.y + p.l); ctx.stroke();
-        ctx.fillStyle = `rgba(255,255,255,${0.65 * p.a})`; ctx.beginPath(); ctx.arc(p.x + 0.4, p.y + p.l, 1.8, 0, 7); ctx.fill();
-      }
-    }
-    function finish() {
-      if (done) return; done = true; pid = null;
-      sh.root.classList.add('on-photo');
-      animate(hint, { opacity: 0, duration: K.REDUCE ? 0 : 300 });
-      // печка дотапливает: иней уходит от центра к краям
-      const o = { r: 0 }, cx = W / 2, cy = H * 0.38, R = Math.hypot(W, H) * 0.7;
-      animate(o, { r: R, duration: K.REDUCE ? 0 : 2600, ease: 'inOutSine', onUpdate: () => {
-        fctx.globalCompositeOperation = 'destination-out';
-        const g = fctx.createRadialGradient(cx, cy, o.r * 0.5, cx, cy, Math.max(1, o.r));
-        g.addColorStop(0, 'rgba(0,0,0,.2)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-        fctx.fillStyle = g; fctx.fillRect(0, 0, W, H); fctx.globalCompositeOperation = 'source-over';
-      } });
-      if (!headGone) { headGone = true; animate(el.querySelector('.jw__head'), { opacity: 0, duration: K.REDUCE ? 0 : 500, ease: 'inOutSine' }); }
-      msgs[0].voice.play();
-      // карточка выезжает, когда иней уже сошёл (а не поверх его остатков), и сразу непрозрачной
-      K.later(() => {
-        sheet.style.visibility = 'visible';
-        animate(sheet, { opacity: [0, 1], duration: K.REDUCE ? 0 : 160, ease: 'linear' });
-        animate(sheet, { translateY: [40, 0], duration: K.REDUCE ? 0 : 700, ease: 'outCubic' });
-        K.reveal(msgs.map((m) => m.el), K.REDUCE ? 0 : 250, 900);
-      }, 2500);
-      K.later(() => sh.showNext(), 5600);
-    }
-    const pos = (e) => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
-    let headGone = false;
-    root.addEventListener('pointerdown', (e) => {
-      if (done || pid !== null || sheet.contains(e.target)) return;
-      pid = e.pointerId; try { root.setPointerCapture(pid); } catch (_) {}
-      last = null; const p = pos(e); gx = p.x; gy = p.y; melt(p.x, p.y, 54);
-      animate(hint, { opacity: 0, duration: K.REDUCE ? 0 : 300 });
-      // тёмный заголовок «20:25» не остаётся поверх тёмного фото: уходит, как только она начала тереть стекло
-      if (!headGone) { headGone = true; animate(el.querySelector('.jw__head'), { opacity: 0, translateY: -8, duration: K.REDUCE ? 0 : 700, ease: 'inOutSine' }); }
-    });
-    root.addEventListener('pointermove', (e) => { if (e.pointerId !== pid || done) return; const p = pos(e); gx = p.x; gy = p.y; melt(p.x, p.y, 54); });
-    const up = (e) => { if (e.pointerId !== pid) return; pid = null; last = null; if (!done) check(); };
-    root.addEventListener('pointerup', up); root.addEventListener('pointercancel', up);
+    utils.set([...head, ...msgs.map((m) => m.el)], { opacity: 0 });
     return {
-      theme: 'day', bg: '#0F1724',
+      theme: 'night', bg: '#0F1724',
       enter() {
-        sh.root.classList.remove('is-night'); sh.root.classList.remove('on-photo'); sh.snow.set(0, false); makeFrost(); raf = requestAnimationFrame(frame);
-        animate(hint, { opacity: [0, 1], translateY: [8, 0], duration: 600, delay: 600, ease: 'outCubic' });
+        sh.root.classList.add('on-photo'); sh.snow.set(0.2, false);
+        K.reveal(head, 300, 260);
+        K.later(() => {
+          sheet.style.visibility = 'visible';
+          animate(sheet, { opacity: [0, 1], duration: K.REDUCE ? 0 : 160, ease: 'linear' });
+          animate(sheet, { translateY: [40, 0], duration: K.REDUCE ? 0 : 700, ease: 'outCubic' });
+          K.reveal(msgs.map((m) => m.el), K.REDUCE ? 0 : 250, 900);
+        }, 1600);
+        K.later(() => sh.showNext(), 1600 + 250 + msgs.length * 900 + 600);
       },
-      leave() { alive = false; cancelAnimationFrame(raf); K.stopAllVoices(); },
-    };
-  }
-
-  // ---------- 5. финал: тёмное стекло, тёплые строки ----------
-  function final(el, sh) {
-    el.innerHTML = `<div class="jf"><img class="jw__img" src="${M}stop.jpg" alt=""><div class="jf__veil"></div>
-      <div class="jf__text"><p class="jf__l">Утром голос стал живым.</p><p class="jf__l jf__l--warm">Вечером&nbsp;— радостным.</p>
-      <p class="jf__note">Огонёк из декабря дожил до января.</p><p class="jf__next">Нить идёт дальше, к февралю</p></div></div>`;
-    const parts = el.querySelectorAll('.jf__text > *'); utils.set(parts, { opacity: 0 });
-    return {
-      bg: '#0F1724',
-      enter() {
-        sh.root.classList.add('on-photo'); sh.snow.set(0.35, false);
-        K.reveal(parts, 300, 800);
-        K.later(() => sh.showNext('Вернуться к карте'), 2600);
-      },
+      leave() { K.stopAllVoices(); },
     };
   }
 

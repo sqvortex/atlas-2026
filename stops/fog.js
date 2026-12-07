@@ -48,44 +48,42 @@
     };
   }
 
-  // ---------- август: шаги в тумане и букет ----------
+  // ---------- август: дни в тумане идут сами, букет ----------
   function augWalk(el, sh) {
     el.innerHTML = `<div class="fogwalk">
       <div class="fogwalk__count"><span class="fw-n">0</span><span class="fw-l">дней без сообщений</span></div>
       <div class="fogwalk__date"></div>
       <div class="bouquet"><img class="bq-photo" src="media/aug/flowers.jpg" alt="Букет: белые хризантемы и персиковые гвоздики"><img class="bq-note" src="media/aug/note.jpg" alt="Записка: Любимой Лизе. В выходной день нужно любоваться цветочками, а не машинку крутить"><p class="bq-cap">7 августа. Даже когда мы не разговаривали</p></div>
-      <button class="fogwalk__step" type="button">Шаг вперёд</button>
     </div>`;
-    const n = el.querySelector('.fw-n'), date = el.querySelector('.fogwalk__date'), step = el.querySelector('.fogwalk__step'), bq = el.querySelector('.bouquet');
+    const n = el.querySelector('.fw-n'), date = el.querySelector('.fogwalk__date'), bq = el.querySelector('.bouquet');
     const start = new Date(2026, 6, 12);
+    // дни идут сами, медленно; на 26-м дне (7 августа) в тумане проступает букет и стоит 6 секунд
     const STOPS = [9, 18, 26, 40, 55, 70, 80];
-    let k = 0, day = 0, busy = false, fog;
+    let k = 0, day = 0, fog, alive = true;
     const fmt = (d) => d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
     utils.set(bq, { opacity: 0 });
-    step.addEventListener('click', () => {
-      if (busy || k >= STOPS.length) return; busy = true;
+    function walk() {
+      if (!alive || k >= STOPS.length) return;
       const to = STOPS[k++], o = { d: day };
-      animate(o, { d: to, duration: K.REDUCE ? 0 : 900, ease: 'outQuad', onUpdate: () => { day = Math.round(o.d); n.textContent = day; const d = new Date(start); d.setDate(d.getDate() + day); date.textContent = fmt(d); }, onComplete: () => { busy = false; after(to); } });
-      animate(el, { translateY: [0, -4, 0], duration: 500, ease: 'inOutSine' });
-    });
+      animate(o, { d: to, duration: K.REDUCE ? 0 : 400 + (to - day) * 160, ease: 'inOutSine', onUpdate: () => { day = Math.round(o.d); n.textContent = day; const d = new Date(start); d.setDate(d.getDate() + day); date.textContent = fmt(d); }, onComplete: () => after(to) });
+    }
     function after(to) {
+      if (!alive) return;
       if (to === 26) {
-        busy = true; fog.to(0.25, 1400);
+        fog.to(0.25, 1400);
         const hud = [el.querySelector('.fogwalk__count'), date];
         animate(hud, { opacity: 0, duration: 600 });
-        K.later(() => animate(hud, { opacity: 1, duration: 1200 }), 7500);
         animate(bq, { opacity: [0, 1], scale: [0.96, 1], duration: K.REDUCE ? 0 : 1400, ease: 'outCubic' });
-        K.later(() => { fog.to(1, 2600); animate(bq, { opacity: 0, duration: K.REDUCE ? 0 : 2600, ease: 'inQuad', onComplete: () => { busy = false; } }); }, 6500);
+        K.later(() => { fog.to(1, 2600); animate(bq, { opacity: 0, duration: K.REDUCE ? 0 : 2600, ease: 'inQuad' }); }, 7400);
+        K.later(() => { animate(hud, { opacity: 1, duration: 1200 }); walk(); }, 10000);
+        return;
       }
-      if (to === 80) {
-        step.textContent = '30 сентября, 01:00';
-        step.disabled = true;
-        K.later(() => sh.showNext('Дальше'), 900);
-      }
+      if (to === 80) { K.later(() => sh.showNext(), 1200); return; }
+      K.later(walk, 700);
     }
     return {
-      enter() { sh.snow.set(0, true); fog = Fog(el.querySelector('.fogwalk')); fog.st.d = 1; date.textContent = fmt(start); },
-      leave() { fog && fog.stop(); },
+      enter() { sh.snow.set(0, true); fog = Fog(el.querySelector('.fogwalk')); fog.st.d = 1; date.textContent = fmt(start); K.later(walk, 1600); },
+      leave() { alive = false; fog && fog.stop(); },
     };
   }
 
@@ -136,28 +134,22 @@
   }
 
   window.STOP_PAGES[7] = { open(onClose) {
-    const sh = K.Shell({ title: 'Июль 2026', steps: 3, onClose });
+    const sh = K.Shell({ title: 'Июль 2026', steps: 1, onClose });
     K.run(sh, [
-      K.coverScene({ count: 'Остановка 8 из 12', name: 'Туман сгущается', time: '18:28', place: '9 июля', lead: 'Начало июля было ещё тёплым.', snow: 0 }),
       julyFade,
-      K.finalScene({ l1: 'Дорогу впереди', l2: 'затянуло туманом.', note: 'Июль. Дальше август.' }),
     ]);
   } };
   window.STOP_PAGES[8] = { open(onClose) {
-    const sh = K.Shell({ title: 'Август 2026', steps: 3, onClose, cls: 'is-fog' });
+    const sh = K.Shell({ title: 'Август 2026', steps: 1, onClose, cls: 'is-fog' });
     K.run(sh, [
-      K.coverScene({ count: 'Остановка 9 из 12', name: 'Туман стоит', time: '80', place: 'дней без единого сообщения', lead: 'Август целиком прошёл в тумане. Иди вперёд, даже если не видно дороги.', snow: 0 }),
       augWalk,
-      K.finalScene({ l1: 'Восемьдесят дней тишины.', l2: 'И один букет.', note: 'Август. Дальше сентябрь.' }),
     ]);
   } };
   window.STOP_PAGES[9] = { open(onClose) {
-    const sh = K.Shell({ title: 'Сентябрь 2026', steps: 4, onClose, cls: 'is-fog' });
+    const sh = K.Shell({ title: 'Сентябрь 2026', steps: 2, onClose, cls: 'is-fog' });
     K.run(sh, [
-      K.coverScene({ count: 'Остановка 10 из 12', name: 'Туман рассеивается', time: '01:00', place: '30 сентября', lead: 'Ночью в тумане загорелось твоё «привет».', snow: 0 }),
       sepWipe,
       K.chatScene({ groups: () => [{ sep: '30 сентября', msgs: [T('her', '01:24', 'Можно тебя в дискорд пригласить? Пообщаемся, может сходим куда нибудь'), T('his', '01:40', 'Приглашай'), T('her', '01:41', 'приглашаю')] }], gap: 800 }),
-      K.finalScene({ l1: 'Туман рассеялся.', l2: 'Дорога снова видна.', note: 'Сентябрь пройден. Нить идёт дальше, к октябрю.' }),
     ]);
   } };
 })();

@@ -1,14 +1,14 @@
 /* Палитра: снежная бумага атласа, чернила гравюры, красная нить */
 :root {
   --snow: #EEF2F1;
-  --snow-2: #E4EBEB;
-  --water: #D5E0E3;
+  --snow-2: #DFE4E5;
+  --water: #D3D8DA;
   --ink: #1E2C40;
-  --ink-2: #56667A;
-  --ink-3: #9AA7B4;
-  --ink-4: #C3CDD5;
+  --ink-2: #586372;
+  --ink-3: #9099A1;
+  --ink-4: #C0C6CA;
   --thread: #B0213A;
-  --thread-dk: #7C1428;
+  --thread-dk: #801E33;
   --serif: "Old Standard TT", "Times New Roman", serif;
   --sans: "Golos Text", system-ui, sans-serif;
   --safe-b: env(safe-area-inset-bottom, 0px);
@@ -38,8 +38,8 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 #map .grat { fill: none; stroke: var(--ink-4); stroke-width: .6; stroke-dasharray: 1 3; vector-effect: non-scaling-stroke; }
 #map .region { fill: none; stroke: var(--ink-4); stroke-width: .6; stroke-dasharray: 3 2; vector-effect: non-scaling-stroke; }
 #map .border { fill: none; stroke: var(--ink); stroke-width: 1.6; stroke-dasharray: 9 3 2 3; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
-#map .border-halo { fill: none; stroke: #8FA2B6; stroke-width: 8; opacity: .34; stroke-linejoin: round; vector-effect: non-scaling-stroke; }  /* лента вдоль границы, как в старых атласах */
-#map .river { fill: none; stroke: #5E7E98; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+#map .border-halo { fill: none; stroke: #9099A1; stroke-width: 8; opacity: .34; stroke-linejoin: round; vector-effect: non-scaling-stroke; }  /* лента вдоль границы, как в старых атласах */
+#map .river { fill: none; stroke: #586372; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 #map .city { fill: var(--snow); stroke: var(--ink); stroke-width: 1; vector-effect: non-scaling-stroke; }
 #map .city--capital { fill: var(--ink); }
 #map .plan { fill: none; stroke: var(--ink-3); stroke-linecap: round; stroke-dasharray: 0 4.2; vector-effect: non-scaling-stroke; stroke-width: 1.6; }
@@ -62,7 +62,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .lb-city { font: 400 12px/1 var(--serif); color: var(--ink); padding-left: 7px; transform-origin: 0 50%; }
 .lb-city.r2 { font-size: 15px; font-weight: 700; }
 .lb-city.r4 { font-size: 11px; color: var(--ink-2); }
-.lb-river { font: italic 400 12px/1 var(--serif); color: #4D6C86; letter-spacing: .06em; }
+.lb-river { font: italic 400 12px/1 var(--serif); color: #586372; letter-spacing: .06em; }
 .lb-country { font: 400 15px/1 var(--serif); color: var(--ink-2); letter-spacing: .22em; font-style: italic; }
 .lb-end { font: 700 17px/1.05 var(--serif); color: var(--ink); text-shadow: 0 0 1px var(--snow), 0 0 2px var(--snow), 0 0 4px var(--snow), 0 0 7px var(--snow), 0 0 12px var(--snow); }  /* светлый ореол: подпись не сливается с реками и границами */
 .lb-end small { display: block; font: italic 400 14px/1.3 var(--serif); color: var(--thread-dk); }
@@ -90,7 +90,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .btn-start:active { transform: translateY(1px); }
 
 /* ---------- путь ---------- */
-.hud { position: absolute; left: 20px; right: 20px; top: calc(var(--safe-t) + 18px); display: flex; align-items: center; gap: 14px; opacity: 0; pointer-events: none; }
+.hud { display: none !important; position: absolute; left: 20px; right: 20px; top: calc(var(--safe-t) + 18px); display: flex; align-items: center; gap: 14px; opacity: 0; pointer-events: none; }
 /* подложка цвета бумаги: счётчик не налезает на подписи городов под ним */
 .hud { isolation: isolate; }
 .hud::before { content: ""; position: absolute; z-index: -1; left: -10px; right: -10px; top: -9px; bottom: -9px; border-radius: 10px; background: rgba(238, 242, 241, .94); box-shadow: 0 0 10px 8px rgba(238, 242, 241, .9); }
