@@ -106,3 +106,4 @@
 .dec-rope--big .dec-rope__shadow { stroke-width: 4.2; }
 .dec-rope--big .dec-rope__ply { stroke-width: 1.6; stroke-dasharray: 3 2.6; }
 /* 07.12: лист первого экрана светлый, клавиатура в цвет листа, на той же фактуре */
+.dec__kb { --snow: #0F1724; --snow-2: #1C2430; --ink: #EEF2F1; --ink-2: #B0B5B8; --ink-3: #737A80; --ink-4: #3C434D; --thread: #B0213A; --thread-dk: #B0213A; } /* 07.12: клавиатура тёмная, как нравится Владиславу */
