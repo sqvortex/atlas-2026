@@ -356,3 +356,4 @@
 .stop .sheet .msg.her { text-align: right; }
 .stop .sheet .msg.her .voice { flex-direction: row-reverse; text-align: right; }
 .bq-note { top: min(calc((100vw - 40px) * .36), 151px); } /* 07.12: записка не наезжает на подпись */
+.bq-cap { margin-top: 52px; } /* 07.12: подпись ниже записки, видна целиком */

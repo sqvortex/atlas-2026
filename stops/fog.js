@@ -65,7 +65,7 @@
       <div class="fogwalk">
         <div class="fogwalk__count"><span class="fw-n">0</span><span class="fw-l">дней тишины</span></div>
         <div class="fogwalk__date"></div>
-        <div class="bouquet"><img class="bq-photo" src="media/aug/flowers.jpg" alt="Букет: белые хризантемы и персиковые гвоздики"><img class="bq-note" src="media/aug/note.jpg" alt="Записка: Любимой Лизе. В выходной день нужно любоваться цветочками, а не машинку крутить"><p class="bq-cap">7 августа. Мы не разговаривали, а&nbsp;я&nbsp;всё равно хотел сделать тебе приятно.<small>Долго думал и&nbsp;через других людей узнавал, какие цветы ты любишь.</small></p></div>
+        <div class="bouquet"><img class="bq-photo" src="media/aug/flowers.jpg" alt="Букет: белые хризантемы и персиковые гвоздики"><img class="bq-note" src="media/aug/note.jpg" alt="Записка: Любимой Лизе. В выходной день нужно любоваться цветочками, а не машинку крутить"><p class="bq-cap">7 августа. Мы не разговаривали, а&nbsp;я&nbsp;всё равно хотел сделать тебе приятно.</p></div>
       </div>
       <div class="scene__pad fc-sep"><div class="quote"><p class="datesep" style="margin-top:0">30 сентября, 01:00</p><div class="thread"></div></div></div>
       <div class="hint fc-hint">Протри туман пальцем</div>`;
