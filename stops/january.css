@@ -33,3 +33,10 @@
 .jm__msg small { color: #B0B5B8; }
 .jm__msg p { font-style: italic; }
 .jm__msg i { color: #737A80; }
+/* 07.12: её голосовые на фото — без белой двойной рамки, каждое отдельной тёмной карточкой на двух стежках, как на втором экране */
+.jm .sheet { background: none; border: 0; outline: 0; box-shadow: none; padding: 0; }
+.jm .sheet .thread { display: flex; flex-direction: column; align-items: flex-end; gap: 16px; }
+.stop .jm .sheet .msg { position: relative; max-width: 86%; padding: 13px 16px 12px; background: #1C2430; border: 1px solid #2C3644; box-shadow: 0 14px 30px -16px rgba(0, 0, 0, .7); color: #EEF2F1; margin: 0; }
+.stop .jm .sheet .msg::before, .stop .jm .sheet .msg::after { display: block; content: ""; position: absolute; top: -7px; width: 2.2px; height: 14px; border-radius: 2px; background: var(--thread); }
+.stop .jm .sheet .msg::before { left: 16px; transform: rotate(-12deg); }
+.stop .jm .sheet .msg::after { right: 16px; transform: rotate(12deg); }
