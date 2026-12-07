@@ -314,10 +314,11 @@
         },
       }, at + (REDUCE ? 0 : 150))
       .add(ui.baste, { opacity: 0, duration: REDUCE ? 0 : 1600 }, at)
-      .add(ui.glow, { opacity: [0, 1], duration: REDUCE ? 0 : 2600, ease: 'outQuad' }, at + (REDUCE ? 0 : 1800))
-      .add(ui.needle, { opacity: 0, duration: REDUCE ? 0 : 500 }, '-=150')
-      .add(ui.edge, { opacity: [0, .9], duration: REDUCE ? 0 : 900 }, '<<')
-      .add(ui.knot, { opacity: [0, 1], scale: [.4, 1], duration: REDUCE ? 0 : 600, ease: 'outBack(2)' }, '<<');
+      // 07.12: игла уходит, как только звезда дошита; свечение — уже без неё
+      .add(ui.needle, { opacity: 0, duration: REDUCE ? 0 : 400 }, at + (REDUCE ? 0 : 4700))
+      .add(ui.glow, { opacity: [0, 1], duration: REDUCE ? 0 : 2200, ease: 'outQuad' }, at + (REDUCE ? 0 : 5100))
+      .add(ui.edge, { opacity: [0, .9], duration: REDUCE ? 0 : 900 }, at + (REDUCE ? 0 : 5100))
+      .add(ui.knot, { opacity: [0, 1], scale: [.4, 1], duration: REDUCE ? 0 : 600, ease: 'outBack(2)' }, at + (REDUCE ? 0 : 5100));
     sewing = tl;
     tl.then(() => {
       for (; shown < N; shown++) st[shown].g.setAttribute('opacity', 1);
