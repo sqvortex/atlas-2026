@@ -1,48 +1,55 @@
-/* Остановка 7 — Июнь: «Дом в Майнкрафте» (05.06, 10.06, 07.07; время Лизы UTC+3). */
+/* Остановка 7 — Июнь: «Дом в Майнкрафте» (05.06, 10.06, 07.07; время Лизы UTC+3).
+   Одна страница: её фотокарточки из игры и снимки их дома — полароиды, вклеенные в атлас; проявляются тапом. */
 (() => {
   'use strict';
-  const { animate, utils, stagger } = anime;
-  const K = window.StopKit, { T } = K;
+  const { animate } = anime;
+  const K = window.StopKit;
 
-  // фотокарточки проявляются по тапу
+  const card = (src, tilt, label) => `<button class="pc" type="button" style="--tilt:${tilt}deg" aria-label="Проявить: ${label}"><span class="pc__img" style="background-image:url(${src})"></span><span class="pc__veil"></span></button>`;
+
   function photos(el, sh) {
-    el.innerHTML = `<div class="scene__pad"><div class="cards">
-      <p class="quote__time">10 июня, 16:07. Твои фотокарточки из игры</p>
-      <div class="cards__grid">${[1, 2, 3, 4].map((i) => `<button class="pc" type="button" aria-label="Проявить фотокарточку ${i}"><span class="pc__img" style="background-image:url(media/jun/mc${i}.jpg)"></span><span class="pc__veil"></span></button>`).join('')}</div>
-      <p class="cards__hint">Нажимай, чтобы проявить</p>
-      <div class="thread"></div>
+    const tilts = [-3, 2.5, 2, -2.5, 1.5, -2, 3, -1.5, 2];
+    const mc = [1, 2, 3, 4].map((i, k) => card(`media/jun/mc${i}.jpg`, tilts[k], `фотокарточка ${i}`)).join('');
+    const house = [1, 2, 3, 4, 5].map((i, k) => card(`media/jun/house${i}.jpg`, tilts[k + 4], `наш дом, снимок ${i}`)).join('');
+    el.innerHTML = `<div class="scene__pad"><div class="page jun">
+      <div class="jun__a">
+        <p class="page__date">10 июня 2026 · <b>16:07</b></p>
+        <h2 class="page__h">Твои фотокарточки из&nbsp;игры</h2>
+        <p class="page__cap jun__hint">Нажимай на карточку, чтобы проявить</p>
+        <div class="cards__grid">${mc}</div>
+        <div class="slips jun__s1"></div>
+      </div>
+      <div class="page__sec jun__b">
+        <p class="page__date">Наш дом</p>
+        <div class="cards__grid jun__house">${house}</div>
+        <div class="slips jun__s2"></div>
+      </div>
     </div></div>`;
-    const cards = [...el.querySelectorAll('.pc')], hint = el.querySelector('.cards__hint');
-    const msgs = [T('her', '16:07', 'фотокарточки'), T('his', '16:09', 'Выбрала играться в майнкрафт, вместо посиделок со мной 😒'), T('her', '16:09', 'ты на учебе 😑')];
-    msgs.forEach((m) => el.querySelector('.thread').appendChild(m.el));
+    const s1 = [K.slip('her', '16:07', 'фотокарточки'), K.slip('his', '16:09', 'Выбрала играться в майнкрафт, вместо посиделок со мной 😒'), K.slip('her', '16:09', 'ты на учебе 😑')];
+    const s2 = [K.slip('her', '7 июля, 12:52', 'А как найти дом'), K.slip('his', '12:53', 'Побегай по крепости этой, там где-то будет лесенка из блоков')];
+    s1.forEach((m) => el.querySelector('.jun__s1').appendChild(m.el));
+    s2.forEach((m) => el.querySelector('.jun__s2').appendChild(m.el));
+    [...s1, ...s2].forEach((m) => { m.el.style.opacity = 1; });
+    const hint = el.querySelector('.jun__hint');
     let shown = 0;
-    cards.forEach((c, i) => {
-      c.style.setProperty('--tilt', `${[-3, 2.5, 2, -2.5][i]}deg`);
-      c.addEventListener('click', () => {
-        if (c.dataset.on) return; c.dataset.on = '1'; shown++;
-        animate(c.querySelector('.pc__veil'), { opacity: [1, 0], duration: K.REDUCE ? 0 : 1600, ease: 'inOutSine' });
-        animate(c.querySelector('.pc__img'), { filter: ['sepia(1) brightness(1.6) blur(3px)', 'sepia(0) brightness(1) blur(0px)'], duration: K.REDUCE ? 0 : 2000, ease: 'outCubic' });
-        if (shown === 1) animate(hint, { opacity: 0, duration: 300 });
-        if (shown === cards.length) {
-          K.reveal(msgs.map((m) => m.el), 1200, 700);
-          K.later(() => { const pad = el.querySelector('.scene__pad'); pad.scrollTo({ top: pad.scrollHeight, behavior: 'smooth' }); }, 1500);
-          K.later(() => sh.showNext(), 3600);
-        }
-      });
-    });
-    utils.set(cards, { opacity: 0 });
-    return { enter() { sh.snow.set(0, true); animate(cards, { opacity: [0, 1], translateY: [16, 0], duration: 600, delay: stagger(K.REDUCE ? 0 : 120, { start: 300 }), ease: 'outCubic' }); } };
+    el.querySelectorAll('.pc').forEach((c) => c.addEventListener('click', () => {
+      if (c.dataset.on) return; c.dataset.on = '1'; shown++;
+      animate(c, { scale: [1, 1.04, 1], duration: K.REDUCE ? 0 : 500, ease: 'outCubic' });
+      animate(c.querySelector('.pc__veil'), { opacity: [1, 0], duration: K.REDUCE ? 0 : 1600, ease: 'inOutSine' });
+      animate(c.querySelector('.pc__img'), { filter: ['sepia(1) brightness(1.6) blur(3px)', 'sepia(0) brightness(1) blur(0px)'], duration: K.REDUCE ? 0 : 2000, ease: 'outCubic' });
+      if (shown === 1) animate(hint, { opacity: 0, duration: 300, ease: 'inQuad' });
+    }));
+    const blocks = [el.querySelector('.jun__a'), el.querySelector('.jun__b')];
+    anime.utils.set(blocks, { opacity: 0 });
+    return {
+      theme: 'day',
+      enter() { sh.root.classList.remove('on-photo', 'is-night'); sh.snow.set(0, true); K.reveal(blocks, 150, 400); sh.showNext(); },
+    };
   }
 
   function open(onClose) {
-    const sh = K.Shell({ title: 'Июнь 2026', steps: 2, onClose });
-    K.run(sh, [
-      photos,
-      K.chatScene({ groups: () => [
-        { sep: '5 июня', msgs: [T('her', '09:28', 'я тебя дождусь'), T('his', '09:28', 'Не сомневаюсь 😊')] },
-        { sep: '7 июля', msgs: [T('her', '12:52', 'А как найти дом'), T('his', '12:53', 'Побегай по крепости этой, там где-то будет лесенка из блоков')] },
-      ], gap: 800 }),
-    ]);
+    const sh = K.Shell({ title: 'Июнь 2026', steps: 1, onClose });
+    K.run(sh, [photos]);
   }
   window.STOP_PAGES[6] = { open };
 })();

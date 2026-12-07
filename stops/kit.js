@@ -105,7 +105,17 @@
     else { const p = document.createElement('p'); p.className = 'msg__text'; p.textContent = m.text; el.appendChild(p); }
     return { el, voice: v };
   }
-  const reveal = (els, delay = 0, gap = 450) => animate(els, { opacity: [0, 1], translateY: [10, 0], duration: REDUCE ? 0 : 600, delay: stagger(gap, { start: delay }), ease: 'outCubic' });
+  // «Дальше» ждёт последнего сообщения: каждое проявление запоминает, когда закончится,
+  // и кнопка листа не выходит раньше (а если уже вышла, уходит и возвращается после него)
+  const gate = { until: 0, shell: null };
+  // одна сцена — одно появление: больше трёх элементов не выезжают поштучно, а проявляются вместе
+  const reveal = (els, delay = 0, gap = 450) => {
+    const n = Array.isArray(els) ? els.filter(Boolean).length : (els && els.length !== undefined ? els.length : 1);
+    if (n > 3) gap = 0;
+    if (!REDUCE && n) gate.until = Math.max(gate.until, performance.now() + delay + gap * (n - 1) + 600);
+    if (gate.shell) gate.shell._regate();
+    return animate(els, { opacity: [0, 1], translateY: [10, 0], duration: REDUCE ? 0 : 700, delay: stagger(gap, { start: delay }), ease: 'outCubic' });
+  };
 
   // ---------- оверлей остановки ----------
   function Shell({ title, steps, onClose, cls }) {
@@ -125,28 +135,46 @@
     const scenesEl = root.querySelector('.stop__scenes'), next = root.querySelector('.btn-next');
     const snow = Snow(root.querySelector('.stop__snow'));
     const lis = [...root.querySelectorAll('.stop__steps li')];
+    let want = null, waitT = 0;
+    // переход с карты (app.js): лист раскрывается из виньетки и сворачивается обратно в маркер
+    const fx = window.StopKit && window.StopKit.nextFx; if (window.StopKit) window.StopKit.nextFx = null;
     const shell = {
       root, scenesEl, snow, next,
       step(i) { lis.forEach((li, j) => { li.classList.toggle('is-done', j < i); li.classList.toggle('is-current', j === i); }); },
       showNext(label = 'Дальше') {
+        want = label; clearTimeout(waitT);
+        const wait = gate.until + 250 - performance.now();
+        if (wait > 0) { waitT = setTimeout(() => shell.showNext(label), wait); return; }
+        if (next.classList.contains('is-on') && next.textContent === label) return;
         next.textContent = label; next.classList.add('is-on');
         animate(next, { opacity: [0, 1], translateY: [10, 0], duration: REDUCE ? 0 : 500, ease: 'outCubic' });
       },
-      hideNext() { next.classList.remove('is-on'); utils.set(next, { opacity: 0, translateY: 10 }); },
+      hideNext() { want = null; clearTimeout(waitT); gate.until = 0; next.classList.remove('is-on'); utils.set(next, { opacity: 0, translateY: 10 }); },
+      // новое сообщение пришло, когда кнопка уже попрошена: кнопка уходит и ждёт его
+      _regate() {
+        if (want === null || gate.until <= performance.now()) return;
+        const label = want;
+        if (next.classList.contains('is-on')) { next.classList.remove('is-on'); animate(next, { opacity: 0, translateY: 10, duration: REDUCE ? 0 : 250, ease: 'inQuad' }); }
+        shell.showNext(label);
+      },
       done: false,
       close() {
-        stopAllVoices();
+        stopAllVoices(); clearTimeout(waitT); want = null;
+        if (gate.shell === shell) { gate.shell = null; gate.until = 0; }
         // сначала уходит сцена (текст, нить, снег), потом сам лист: карта не проступает сквозь текст
         const inner = [scenesEl, root.querySelector('.stop__top'), root.querySelector('.stop__foot'), root.querySelector('.stop__snow'), ...root.querySelectorAll(':scope > svg.th-paper')];
-        animate(inner, { opacity: 0, duration: REDUCE ? 0 : 280, ease: 'inQuad' });
-        animate(root, { opacity: [1, 0], duration: REDUCE ? 0 : 380, delay: REDUCE ? 0 : 240, ease: 'inQuad', onComplete: () => { snow.stop(); root.remove(); onClose && onClose(shell.done); } });
+        animate(inner, { opacity: 0, duration: REDUCE ? 0 : 300, ease: 'inQuad' });
+        const finish = () => { snow.stop(); root.remove(); onClose && onClose(shell.done); };
+        if (fx && fx.close && !REDUCE) setTimeout(() => fx.close(root).then(finish, finish), 280);
+        else animate(root, { opacity: [1, 0], duration: REDUCE ? 0 : 380, delay: REDUCE ? 0 : 240, ease: 'inQuad', onComplete: finish });
       },
     };
     // остановка пройдена до конца («Вернуться к карте» на последней сцене): карта сама поведёт дальше
     next.addEventListener('click', () => { if (next.textContent === 'Вернуться к карте') shell.done = true; }, true);
     root.querySelector('.stop__close').addEventListener('click', () => shell.close());
-    utils.set(root, { opacity: 0 });
-    animate(root, { opacity: 1, duration: REDUCE ? 0 : 500, ease: 'outQuad' });
+    gate.shell = shell; gate.until = 0;
+    if (fx && fx.open && !REDUCE) fx.open(root);
+    else { utils.set(root, { opacity: 0 }); animate(root, { opacity: 1, duration: REDUCE ? 0 : 500, ease: 'outQuad' }); }
     // одна нить (stops/thread.js): игла из карты выходит на этом листе и ведёт к «Дальше»
     if (window.THREAD) window.THREAD.attachShell(shell);
     return shell;
@@ -167,7 +195,7 @@
   function swap(sh, prevEl, prev, cur, el) {
     const r = sh.root;
     // быстрый перекрас только на время смены: свой медленный рассвет сцена делает уже обычным темпом
-    const show = () => { clearTimeout(r._swapT); r.classList.remove('is-swap'); el.classList.add('is-active'); animate(el, { opacity: [0, 1], duration: REDUCE ? 0 : 600, ease: 'outQuad' }); cur.enter && cur.enter(); };
+    const show = () => { clearTimeout(r._swapT); r.classList.remove('is-swap'); el.classList.add('is-active'); animate(el, { opacity: [0, 1], duration: REDUCE ? 0 : 700, ease: 'outCubic' }); cur.enter && cur.enter(); };
     const fast = () => { r.classList.add('is-swap'); clearTimeout(r._swapT); r._swapT = setTimeout(() => r.classList.remove('is-swap'), REDUCE ? 0 : 700); };
     if (!prevEl) { look(sh, cur); show(); return; }
     const k0 = lookKey(r), early = darkScene(prev) && darkScene(cur);
@@ -201,6 +229,50 @@
     sh.next.addEventListener('click', () => { if (idx < scenes.length - 1) go(idx + 1); else { sh.done = true; sh.close(); } });
     go(0);
   }
+  // ---------- переписка вещами: полоска бумаги, пришитая к листу двумя стежками ----------
+  // lines — строка или массив строк (несколько её сообщений подряд на одной полоске); voice — {src, words, dur}
+  let slipN = 0;
+  function slip(who, time, lines, voiceOpt) {
+    const el = document.createElement('div'); el.className = 'slip ' + who;
+    el.style.setProperty('--r', ((slipN++ % 2 ? 1 : -1) * (0.4 + (slipN % 3) * 0.25)).toFixed(2) + 'deg');
+    const name = who === 'his' ? 'Владислав' : 'Лиза';
+    el.innerHTML = `<p class="slip__who">${name}${time ? ', ' + time : ''}</p>`;
+    let v = null;
+    if (voiceOpt) { v = voice({ ...voiceOpt, time: 'голосовое' }); el.appendChild(v.el); }
+    (Array.isArray(lines) ? lines : lines ? [lines] : []).forEach((t) => { const p = document.createElement('p'); p.className = 'slip__text'; p.textContent = t; el.appendChild(p); });
+    return { el, voice: v };
+  }
+  // строка, прошитая красной нитью: стежки под словами проступают слева направо (по всем строкам переноса)
+  function stitchUnder(span, delay = 0, dur = 1300) {
+    const host = span.offsetParent || span.parentElement; if (!host) return;
+    const hr = host.getBoundingClientRect(), rects = [...span.getClientRects()].filter((r) => r.width > 2);
+    if (!rects.length) return;
+    const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('class', 'stitch-svg'); svg.setAttribute('aria-hidden', 'true');
+    const id = 'stm' + Math.random().toString(36).slice(2, 8);
+    const mask = document.createElementNS(NS, 'mask'); mask.setAttribute('id', id); svg.appendChild(mask);
+    const g = document.createElementNS(NS, 'g'); g.setAttribute('mask', `url(#${id})`); svg.appendChild(g);
+    const segs = rects.map((r) => {
+      const x1 = r.left - hr.left + host.scrollLeft, x2 = r.right - hr.left + host.scrollLeft, y = r.bottom - hr.top + host.scrollTop + 2;
+      const d = `M${x1.toFixed(1)} ${y.toFixed(1)}H${x2.toFixed(1)}`;
+      const st = document.createElementNS(NS, 'path'); st.setAttribute('d', d); st.setAttribute('class', 'stitch-svg__st'); g.appendChild(st);
+      const m = document.createElementNS(NS, 'path'); m.setAttribute('d', d); m.setAttribute('stroke', '#fff'); m.setAttribute('stroke-width', '10'); mask.appendChild(m);
+      const L = x2 - x1; m.style.strokeDasharray = `${L} ${L + 20}`; m.style.strokeDashoffset = L;
+      return { m, L };
+    });
+    host.appendChild(svg);
+    const total = segs.reduce((a, b) => a + b.L, 0), o = { k: 0 };
+    const draw = () => { let left = o.k; segs.forEach((sg) => { const v = Math.max(0, Math.min(sg.L, left)); sg.m.style.strokeDashoffset = sg.L - v; left -= sg.L; }); };
+    animate(o, { k: total, duration: REDUCE ? 0 : dur, delay: REDUCE ? 0 : delay, ease: 'inOutSine', onUpdate: draw, onComplete: draw });
+    return svg;
+  }
+  // тактильный «тик»: Android — vibrate, iOS 18 — клик по скрытому переключателю (input switch)
+  const hapLabel = (() => { const i = document.createElement('input'); i.type = 'checkbox'; i.setAttribute('switch', ''); i.id = 'kitHap'; i.tabIndex = -1; i.setAttribute('aria-hidden', 'true');
+    const l = document.createElement('label'); l.htmlFor = 'kitHap'; l.setAttribute('aria-hidden', 'true');
+    i.style.cssText = l.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;pointer-events:none';
+    document.addEventListener('DOMContentLoaded', () => document.body.append(i, l)); if (document.body) document.body.append(i, l); return l; })();
+  const haptic = () => { try { navigator.vibrate && navigator.vibrate(12); } catch (e) { /* нет вибро */ } try { hapLabel.click(); } catch (e) { /* нет */ } };
+
   const T = (who, time, text) => message({ who, name: who === 'his' ? 'Владислав' : 'Лиза', time, text });
   const TV = (who, time, voice) => message({ who, name: who === 'his' ? 'Владислав' : 'Лиза', time, voice });
   const later = (fn, ms) => setTimeout(fn, REDUCE ? 0 : ms);
@@ -217,18 +289,24 @@
       g.msgs.forEach((m) => { th.appendChild(m.el); seq.push(m.el); });
     });
     utils.set(seq, { opacity: 0 });
-    const gap = c.gap || 650;
+    // больше трёх сообщений — проявляются вместе (см. reveal), лист сам не докручивается
+    const many = seq.length > 3, gap = many ? 0 : (c.gap || 650);
     return {
       theme: c.night === false ? 'day' : c.night ? 'night' : undefined,
       enter() {
         if (c.night === false) sh.root.classList.remove('is-night'); else if (c.night) sh.root.classList.add('is-night');
         sh.root.classList.remove('on-photo'); sh.snow.set(c.snow ?? 0, !!c.ink);
         reveal(seq, 200, gap);
-        later(() => { const pad = el.querySelector('.scene__pad'); pad.scrollTo({ top: pad.scrollHeight, behavior: REDUCE ? 'auto' : 'smooth' }); }, 200 + seq.length * gap);
-        later(() => sh.showNext(c.next), 400 + Math.min(seq.length, 6) * gap);
+        // длинная переписка: лист плавно докручивается за каждым новым сообщением, последнее видно целиком над кнопкой
+        const pad = el.querySelector('.scene__pad');
+        if (!many) seq.forEach((m, i) => later(() => {
+          const r = m.getBoundingClientRect(), pr = pad.getBoundingClientRect(), over = r.bottom + 14 - pr.bottom;
+          if (over > 0) pad.scrollTo({ top: pad.scrollTop + over, behavior: REDUCE ? 'auto' : 'smooth' });
+        }, 200 + i * gap + 80));
+        sh.showNext(c.next);
       },
       leave() { stopAllVoices(); },
     };
   };
-  window.StopKit = { Shell, voice, message, reveal, noiseCanvas, stopAllVoices, REDUCE, run, swap, T, TV, later, chatScene };
+  window.StopKit = { nextFx: null, slip, stitchUnder, haptic, Shell, voice, message, reveal, noiseCanvas, stopAllVoices, REDUCE, run, swap, T, TV, later, chatScene };
 })();

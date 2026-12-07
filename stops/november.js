@@ -1,59 +1,138 @@
-/* Остановка 12 — Ноябрь: «Первая ночь на звонке» (16.11, 04:52–10:25 по времени Лизы, UTC+3). */
+/* Остановка 12 — Ноябрь: «Первая ночь на звонке» (время Лизы, UTC+3). Весь месяц ночной.
+   1) коты «обормотики» — снимок, вклеенный в ночь;
+   2) звонок 16.11: тап по экрану «снимает трубку», время бежит само до 05:33:11, экран темнеет — уснули;
+   3) 17.11: скриншот звонка на 8 ч 2 мин полоской, под ним кружок с собачкой в пяльцах; голосовое ноября. */
 (() => {
   'use strict';
-  const { animate, utils } = anime;
-  const K = window.StopKit, { T, TV } = K;
+  const { animate, utils, stagger } = anime;
+  const K = window.StopKit;
   const W = window.NOV_WORDS;
+  const D = (n) => (K.REDUCE ? 0 : n);
 
   function cats(el, sh) {
-    el.innerHTML = `<div class="photo"><img src="media/nov/cats.jpg" alt="Два кота спят в обнимку в кресле" style="object-position:50% 55%"><p class="photo__cap">15 ноября, 03:28. «Обормотики спят вместе»</p></div>`;
-    const cap = el.querySelector('.photo__cap');
-    return { enter() { sh.root.classList.add('on-photo'); sh.snow.set(0, true); animate(cap, { opacity: [0, 1], duration: 800, delay: 600 }); K.later(() => sh.showNext(), 1600); } };
+    el.innerHTML = `<div class="scene__pad"><div class="page nov1">
+      <p class="page__date">15 ноября 2026 · <b>03:28</b></p>
+      <figure class="print nov1__photo" style="--r:-2deg"><img src="media/nov/cats.jpg" alt="Два кота спят в обнимку в кресле"><figcaption>«Обормотики спят вместе»</figcaption></figure>
+    </div></div>`;
+    const parts = [el.querySelector('.page__date'), el.querySelector('.nov1__photo')];
+    utils.set(parts, { opacity: 0 });
+    return {
+      theme: 'night',
+      enter() { sh.root.classList.remove('on-photo'); sh.root.classList.add('is-night'); sh.snow.set(0.12, false); K.reveal(parts, 150, 300); sh.showNext(); },
+    };
   }
 
   function call(el, sh) {
-    el.innerHTML = `<div class="scene__pad"><div class="call">
-      <p class="call__who">Владислав</p>
-      <p class="call__time">00:00:00</p>
-      <p class="call__clock">16 ноября, 04:52</p>
-      <div class="slide"><span class="slide__track">Позвонить</span><button class="slide__knob" type="button" aria-label="Позвонить">
-        <svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.6 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.6 3.6a1 1 0 0 1-.25 1z"/></svg></button></div>
-      <p class="call__end"></p>
-    </div></div>`;
-    const knob = el.querySelector('.slide__knob'), slide = el.querySelector('.slide'), timer = el.querySelector('.call__time'), clock = el.querySelector('.call__clock'), end = el.querySelector('.call__end');
-    let drag = null, done = false, x = 0;
-    const max = () => slide.clientWidth - knob.offsetWidth - 8;
-    knob.addEventListener('pointerdown', (e) => { if (done) return; drag = e.clientX - x; knob.setPointerCapture(e.pointerId); });
-    knob.addEventListener('pointermove', (e) => { if (drag === null) return; x = Math.max(0, Math.min(max(), e.clientX - drag)); knob.style.transform = `translateX(${x}px)`; });
-    knob.addEventListener('pointerup', () => { if (drag === null) return; drag = null; if (x > max() * 0.8) start(); else { const o = { x }; animate(o, { x: 0, duration: 300, ease: 'outBack(1.5)', onUpdate: () => { x = o.x; knob.style.transform = `translateX(${x}px)`; } }); } });
-    knob.addEventListener('click', () => { if (!done && x === 0 && K.REDUCE) start(); });
+    el.innerHTML = `<div class="ncall">
+      <div class="ncall__body">
+        <p class="page__date">16 ноября 2026</p>
+        <p class="ncall__who">Владислав</p>
+        <p class="ncall__state">входящий звонок</p>
+        <p class="ncall__time">00:00:00</p>
+        <p class="ncall__clock">04:52</p>
+        <p class="ncall__hint">Коснись экрана, чтобы ответить</p>
+      </div>
+      <div class="ncall__dark"></div>
+      <p class="ncall__end">Мы уснули, не положив трубку.</p>
+    </div>`;
+    const root = el.querySelector('.ncall'), timer = el.querySelector('.ncall__time'), clock = el.querySelector('.ncall__clock');
+    const hint = el.querySelector('.ncall__hint'), state = el.querySelector('.ncall__state'), dark = el.querySelector('.ncall__dark'), end = el.querySelector('.ncall__end');
+    const body = el.querySelector('.ncall__body');
     const pad2 = (v) => String(v).padStart(2, '0');
-    function start() {
-      done = true; knob.style.transform = `translateX(${max()}px)`;
-      animate(slide, { opacity: 0, duration: 400, delay: 200 });
-      const total = 19991, from = 4 * 3600 + 51 * 60 + 52, o = { s: 0 };
-      animate(o, { s: total, duration: K.REDUCE ? 0 : 9000, ease: 'inOutSine', onUpdate: () => {
+    let picked = false, pulse = null;
+    utils.set([body, end], { opacity: 0 }); utils.set(dark, { opacity: 0 });
+    function pick() {
+      if (picked) return; picked = true;
+      if (pulse) pulse.pause();
+      K.haptic();
+      animate(hint, { opacity: 0, duration: D(300), ease: 'inQuad' });
+      animate(state, { opacity: [1, 0], duration: D(250), ease: 'inQuad', onComplete: () => { state.textContent = 'на связи'; animate(state, { opacity: [0, 1], duration: D(400), ease: 'outCubic' }); } });
+      animate(timer, { scale: [0.94, 1], duration: D(600), ease: 'outCubic' });
+      // 16.11: с 04:51:52 до 10:25:03 — 5:33:11 на звонке
+      const total = 5 * 3600 + 33 * 60 + 11, from = 4 * 3600 + 51 * 60 + 52, o = { s: 0 };
+      animate(o, { s: total, duration: D(9000), ease: 'inOutSine', onUpdate: () => {
         const s = Math.round(o.s); timer.textContent = `${pad2(Math.floor(s / 3600))}:${pad2(Math.floor(s / 60) % 60)}:${pad2(s % 60)}`;
-        const c = (from + s) % 86400; clock.textContent = `16 ноября, ${pad2(Math.floor(c / 3600))}:${pad2(Math.floor(c / 60) % 60)}`;
-      }, onComplete: () => {
-        end.textContent = 'Мы уснули, не положив трубку. Пять с половиной часов.';
-        animate(end, { opacity: [0, 1], translateY: [8, 0], duration: 900, ease: 'outCubic' });
-        K.later(() => sh.showNext(), 1400);
+        const c = (from + s) % 86400; clock.textContent = `${pad2(Math.floor(c / 3600))}:${pad2(Math.floor(c / 60) % 60)}`;
       } });
+      // экран темнеет, как будто уснули
+      animate(dark, { opacity: [0, 0.86], duration: D(7000), delay: D(2600), ease: 'inQuad' });
+      animate(end, { opacity: [0, 1], translateY: [8, 0], duration: D(1000), delay: D(9300), ease: 'outCubic' });
+      K.later(() => sh.showNext(), 10200);
     }
-    utils.set(end, { opacity: 0 });
-    return { enter() { sh.root.classList.remove('on-photo'); sh.root.classList.add('is-night'); sh.snow.set(0, false); } };
+    root.addEventListener('pointerdown', pick);
+    return {
+      theme: 'night',
+      enter() {
+        sh.root.classList.remove('on-photo'); sh.root.classList.add('is-night'); sh.snow.set(0, false);
+        animate(body, { opacity: [0, 1], translateY: [10, 0], duration: D(800), ease: 'outCubic' });
+        if (!K.REDUCE) pulse = animate(hint, { opacity: [0.55, 1, 0.55], duration: 2000, loop: true, ease: 'inOutSine' });
+      },
+    };
+  }
+
+  function morning(el, sh) {
+    const R = 112, C = R + 30, S = C * 2;
+    const st = Array.from({ length: 40 }, (_, i) => {
+      const n = 40, a1 = (i / n) * Math.PI * 2 - Math.PI / 2, a2 = a1 + (Math.PI * 2 / n) * 0.55, r = R + 14;
+      const p = (a) => `${(C + r * Math.cos(a)).toFixed(1)} ${(C + r * Math.sin(a)).toFixed(1)}`;
+      return `<path class="hoop__st" d="M${p(a1)}A${r} ${r} 0 0 1 ${p(a2)}"/>`;
+    }).join('');
+    el.innerHTML = `<div class="scene__pad"><div class="page nov3">
+      <p class="page__date">17 ноября 2026</p>
+      <figure class="nov3__shot"><img src="media/nov/call482.png" alt="Входящий звонок, 482 минуты 34 секунды"><svg class="nov3__x" viewBox="0 0 300 60" preserveAspectRatio="none" aria-hidden="true"><path d="M6 2l12 12M18 2L6 14M282 2l12 12M294 2l-12 12"/></svg></figure>
+      <p class="page__cap">Звонок длиной 8 часов 2 минуты</p>
+      <div class="hoop" style="width:${S}px;height:${S}px">
+        <video class="hoop__v" src="media/nov/dog.mp4" playsinline preload="metadata"></video>
+        <svg class="hoop__svg" viewBox="0 0 ${S} ${S}" aria-hidden="true">
+          <circle class="hoop__band" cx="${C}" cy="${C}" r="${R + 14}"/>
+          <circle class="hoop__rim" cx="${C}" cy="${C}" r="${R + 22}"/>
+          <circle class="hoop__rim" cx="${C}" cy="${C}" r="${R + 6}"/>
+          ${st}
+          <circle class="hoop__pr" cx="${C}" cy="${C}" r="${R - 5}" transform="rotate(-90 ${C} ${C})"/>
+          <g transform="translate(${C} ${C})"><g class="hoop__btn"><circle r="28"/><path d="M-7 -11L12 0L-7 11Z"/></g></g>
+        </svg>
+        <button class="hoop__hit" type="button" aria-label="Включить видео со звуком"></button>
+      </div>
+      <p class="page__cap nov3__time">тап — видео со звуком</p>
+      <div class="slips nov3__v"></div>
+    </div></div>`;
+    const v = el.querySelector('video'), btn = el.querySelector('.hoop__btn'), pr = el.querySelector('.hoop__pr'), tEl = el.querySelector('.nov3__time');
+    const voice = K.slip('his', '12:35', null, { src: 'media/nov/01', words: W['01'], dur: 9 });
+    el.querySelector('.nov3__v').appendChild(voice.el); voice.el.style.opacity = 1;
+    const PR = 2 * Math.PI * (R - 5); pr.style.strokeDasharray = PR; pr.style.strokeDashoffset = PR;
+    let raf = 0;
+    const fmt = (s) => `0:${String(Math.floor(s)).padStart(2, '0')}`;
+    const tick = () => { const d = v.duration || 10.8; pr.style.strokeDashoffset = PR * (1 - Math.min(1, v.currentTime / d)); tEl.textContent = `${fmt(v.currentTime)} / ${fmt(d)}`; if (!v.paused) raf = requestAnimationFrame(tick); };
+    v.addEventListener('play', () => { window.BGM && window.BGM.duck(true); animate(btn, { opacity: 0, scale: 0.8, duration: D(350), ease: 'inQuad' }); tick(); });
+    v.addEventListener('pause', () => { window.BGM && window.BGM.duck(false); cancelAnimationFrame(raf); animate(btn, { opacity: 1, scale: 1, duration: D(350), ease: 'outCubic' }); });
+    v.addEventListener('ended', () => { pr.style.strokeDashoffset = 0; tEl.textContent = 'тап — ещё раз'; });
+    el.querySelector('.hoop__hit').addEventListener('click', () => {
+      K.stopAllVoices();
+      animate(el.querySelector('.hoop'), { scale: [1, 0.975, 1], duration: D(380), ease: 'outQuad' });
+      if (v.paused) { v.muted = false; v.play().catch(() => {}); } else v.pause();
+    });
+    voice.voice.audio.addEventListener('play', () => { if (!v.paused) v.pause(); });
+    const shot = el.querySelector('.nov3__shot'), date = el.querySelector('.page__date'), cap = el.querySelectorAll('.page__cap')[0];
+    const hoop = el.querySelector('.hoop'), rest = [tEl, el.querySelector('.nov3__v')];
+    const sts = el.querySelectorAll('.hoop__st');
+    utils.set([date, shot, cap, hoop, ...rest], { opacity: 0 }); utils.set(sts, { opacity: 0 });
+    return {
+      theme: 'night',
+      enter() {
+        sh.root.classList.remove('on-photo'); sh.root.classList.add('is-night'); sh.snow.set(0.1, false);
+        K.reveal([date, shot, cap], 150, 250);
+        animate(hoop, { opacity: [0, 1], scale: [0.94, 1], duration: D(800), delay: D(800), ease: 'outCubic' });
+        // край прошивается: стежки ложатся по кругу
+        animate(sts, { opacity: [0, 1], duration: D(140), delay: stagger(D(30), { start: D(1300) }) });
+        K.reveal(rest, 2200, 0);
+        sh.showNext();
+      },
+      leave() { v.pause(); cancelAnimationFrame(raf); K.stopAllVoices(); },
+    };
   }
 
   window.STOP_PAGES[11] = { open(onClose) {
     const sh = K.Shell({ title: 'Ноябрь 2026', steps: 3, onClose, cls: 'is-night' });
-    K.run(sh, [
-      cats, call,
-      K.chatScene({ night: true, groups: () => [
-        { sep: '17 ноября. Звонок длиной 8 часов 2 минуты', msgs: [TV('his', '12:35', { src: 'media/nov/01', words: W['01'], dur: 9 })] },
-        { sep: '18 ноября', msgs: [T('his', '03:50', 'Ну се, не могу уснуть без тебя')] },
-        { sep: '22 ноября', msgs: [T('her', '13:51', 'Просыпаюсь от звонка. … отвечаю а там твой голос🙃')] },
-      ], gap: 800 }),
-    ]);
+    K.run(sh, [cats, call, morning]);
   } };
 })();

@@ -14,18 +14,20 @@
   const CITY = { minsk: 'Минск', nn: 'Нижний Новгород' };
   const WHO = { minsk: 'Владислав', nn: 'Лиза' };
   const STOPS = [
-    { month: 'Декабрь 2025', short: 'декабрь', name: 'Можно вернусь?' },
-    { month: 'Январь 2026', short: 'январь', name: 'Метель на остановке' },
-    { month: 'Февраль 2026', short: 'февраль', name: 'Безумно ценное время' },
-    { month: 'Март 2026', short: 'март', name: 'Лёд с крыши' },
+    // photo — главная фотография месяца для виньетки перехода карта → остановка; без неё виньетка с названием месяца
+    { month: 'Декабрь 2025', short: 'декабрь', name: 'Можно вернусь?', night: true },
+    { month: 'Январь 2026', short: 'январь', name: 'Метель на остановке', photo: 'media/jan/stop.jpg' },
+    { month: 'Февраль 2026', short: 'февраль', name: 'Безумно ценное время', night: true },
+    { month: 'Март 2026', short: 'март', name: 'Лёд с крыши', photo: 'media/mar/ice.jpg' },
     { month: 'Апрель 2026', short: 'апрель', name: 'Доброе утро в 7' },
-    { month: 'Май 2026', short: 'май', name: 'Обнимаю одеяльце — подушку' },
-    { month: 'Июнь 2026', short: 'июнь', name: 'Дом в Майнкрафте' },
-    { month: 'Июль 2026', short: 'июль', name: 'Туман сгущается', fog: true },
-    { month: 'Август 2026', short: 'август', name: 'Туман стоит', fog: true },
-    { month: 'Сентябрь 2026', short: 'сентябрь', name: 'Туман рассеивается', fog: true },
+    { month: 'Май 2026', short: 'май', name: 'Обнимаю одеяльце — подушку', night: true },
+    { month: 'Июнь 2026', short: 'июнь', name: 'Дом в Майнкрафте', photo: 'media/jun/mc1.jpg' },
+    // июль — сентябрь: одна глава «Туман» (stops/fog.js); на августе и сентябре нить не останавливается
+    { month: 'Июль — сентябрь 2026', short: 'июль — сентябрь', name: 'Туман', fog: true, count: 'Остановки 8–10 из 12' },
+    { month: 'Август 2026', short: 'август', name: 'Туман', fog: true, skip: true },
+    { month: 'Сентябрь 2026', short: 'сентябрь', name: 'Туман', fog: true, skip: true },
     { month: 'Октябрь 2026', short: 'октябрь', name: 'Можно забронировать твоё время?' },
-    { month: 'Ноябрь 2026', short: 'ноябрь', name: 'Первая ночь на звонке' },
+    { month: 'Ноябрь 2026', short: 'ноябрь', name: 'Первая ночь на звонке', photo: 'media/nov/cats.jpg' },
   ];
   // смещение остановок поперёк прямой (км): тропинка петляет, в тумане — сбивается
   const OFFSET = [-30, 26, -24, 34, -12, 30, -22, 58, -52, 46, -16, 10];
@@ -186,11 +188,11 @@
   const stopMk = STOPS.map((s, i) => {
     const p = stopPts[i];
     const side = Math.sign(OFFSET[i]) || 1;
-    const mk = addLabel('mk-stop' + (s.fog ? ' is-fog' : ''), '', p[0], p[1], { tag: 'button', ax: -50, ay: -50 });
+    const mk = addLabel('mk-stop' + (s.fog ? ' is-fog' : '') + (s.skip ? ' is-skip' : ''), '', p[0], p[1], { tag: 'button', ax: -50, ay: -50 });
     mk.n.type = 'button'; mk.n.setAttribute('aria-label', `${s.month}: ${s.name}`);
     mk.n.innerHTML = '<i></i>';
     mk.n.addEventListener('click', (e) => { e.stopPropagation(); if (mode === 'travel') go(i); });
-    const ml = addLabel('lb-month' + (s.fog ? ' is-fog' : ''), s.short, p[0] + nrm[0] * side * 17 / 1.08, p[1] + nrm[1] * side * 17 / 1.08, { ax: -50, ay: -50, min: .55 });
+    const ml = addLabel('lb-month' + (s.fog ? ' is-fog' : '') + (s.skip ? ' is-skip' : ''), s.short, p[0] + nrm[0] * side * 17 / 1.08, p[1] + nrm[1] * side * 17 / 1.08, { ax: -50, ay: -50, min: .55 });
     return { mk, ml };
   });
   // засечки рамки
@@ -309,11 +311,14 @@
   // Остановка пройдена до конца — нить сразу ведёт к следующей, без паузы на пустой карте.
   function needleBack(done) {
     needle.classList.remove('is-away');
+    sewMarker();
     const o = { k: 0 };
     animate(o, { k: 1, duration: REDUCE ? 0 : 520, ease: 'outCubic', onUpdate: () => needleIn.setAttribute('transform', `scale(${o.k.toFixed(3)} 1)`) });
     if (current >= 0 && current < STOPS.length) pulse(current);
     animate(cardEl, { opacity: 1, translateY: 0, duration: REDUCE ? 0 : 450, ease: 'outCubic' });
     if (done === true && mode === 'travel' && current >= 0 && current < STOPS.length - 1) setTimeout(() => { if (!document.querySelector('.stop')) go(current + 1); }, REDUCE ? 0 : 650);
+    // ноябрь пройден: без кнопки нить сама дошивается до Минска, дальше — цифры года и небо (goFinale → openFinale)
+    else if (done === true && mode === 'travel' && current === STOPS.length - 1 && window.FINALE) setTimeout(() => { if (!document.querySelector('.stop')) goFinale(); }, REDUCE ? 0 : 650);
   }
   const cardEl = document.querySelector('.card');
   // финал: игла уходит в карту, на небе её ведёт игла у звезды (stops/finale.js)
@@ -471,7 +476,7 @@
   let moving = null;
   function updateCard(i) {
     const s = STOPS[i];
-    cardMonth.textContent = s.month; cardName.textContent = s.name; cardCount.textContent = `Остановка ${i + 1} из 12`;
+    cardMonth.textContent = s.month; cardName.textContent = s.name; cardCount.textContent = s.count || `Остановка ${i + 1} из 12`;
     btnPrev.disabled = i <= 0; btnNext.disabled = i >= STOPS.length - 1 && !window.FINALE;
     btnOpen.hidden = !(window.STOP_PAGES && window.STOP_PAGES[i]); btnOpen.textContent = 'Открыть остановку';
     [...knotsEl.children].forEach((li, j) => { li.classList.toggle('is-passed', j <= i); li.classList.toggle('is-current', j === i); });
@@ -484,17 +489,15 @@
   }
   function go(i) {
     if (i >= STOPS.length && window.FINALE) { if (current >= STOPS.length) openFinale(); else goFinale(); return; }
+    // август и сентябрь внутри главы «Туман»: нить идёт сквозь туман без остановки
+    while (i >= 0 && i < STOPS.length && STOPS[i].skip) i += i > current ? 1 : -1;
     if (i < 0 || i >= STOPS.length || i === current) return;
     if (moving) moving.pause();
     const from = state.len, to = stopLen[i], dist = Math.abs(to - from);
     const prev = current; current = i;
-    // карточка сразу говорит, куда едем: месяц и название меняются в начале пути, а не после (пустого заголовка нет)
-    animate([cardName, cardMonth, cardCount], { opacity: [1, 0], translateY: [0, -6], duration: REDUCE ? 0 : 160, ease: 'inQuad', onComplete: () => {
-      if (current !== i) return;
-      updateCard(i);
-      animate(cardName, { opacity: [0, 1], translateY: [8, 0], duration: REDUCE ? 0 : 380, ease: 'outCubic' });
-      animate([cardMonth, cardCount], { opacity: [0, 1], translateY: [4, 0], duration: REDUCE ? 0 : 300, ease: 'outCubic' });
-    } });
+    // карточка сразу говорит, куда едем: текст меняется в начале пути, без мигания; движется только нить
+    utils.set([cardName, cardMonth, cardCount], { opacity: 1, translateY: 0 });
+    updateCard(i);
     const dur = REDUCE ? 0 : Math.min(2600, 700 + dist * 6.2);
     animate(fog, { density: fogTarget(i), duration: REDUCE ? 0 : 1800, ease: 'inOutSine' });
     const o = { len: from };
@@ -540,7 +543,7 @@
       animate([intro, legend], { opacity: [0, 1], translateY: [10, 0], duration: 600, delay: utils.stagger(80, { start: 500 }), ease: 'outCubic' });
     } else {
       animate([intro, legend], { opacity: 0, translateY: (el) => (el === intro ? -12 : 12), duration: 450, ease: 'inQuad' });
-      animate(travel, { opacity: 1, translateY: 0, duration: 600, delay: utils.stagger(90, { start: 1400 }), ease: 'outCubic' });
+      animate(travel, { opacity: 1, translateY: 0, duration: 600, delay: utils.stagger(90, { start: 900 }), ease: 'outCubic' });
     }
   }
 
@@ -548,10 +551,10 @@
     if (mode === 'travel') return;
     mode = 'travel'; app.classList.remove('is-overview'); app.classList.add('is-travel');
     showOverviewUI(false);
-    animate(needle, { opacity: 1, duration: 500, delay: 900 });
+    animate(needle, { opacity: 1, duration: 500, delay: 700 });
     const resumeTo = current < 0 ? 0 : current;
     const startLen = state.len;
-    flyTo(camAtLen(startLen), REDUCE ? 0 : 1700).then(() => {
+    flyTo(camAtLen(startLen), REDUCE ? 0 : 1200).then(() => {
       if (current < 0) go(0);
       else { updateCard(resumeTo); animate(cardName, { opacity: 1, translateY: 0, duration: 1 }); }
     });
@@ -567,7 +570,7 @@
   }
 
   // ---------- управление ----------
-  // перед полётом ниточка-проводник (stops/guide.js) дошивает путь от кнопки до Нижнего Новгорода
+  // перед полётом игла (stops/guide.js) выходит из кнопки и протыкает Нижний Новгород
   let starting = false;
   const begin = () => { if (starting || mode === 'travel') return; starting = true; (window.GUIDE ? window.GUIDE.sew() : Promise.resolve()).then(() => { starting = false; startTravel(); }); };
   btnStart.addEventListener('click', begin);
@@ -575,13 +578,81 @@
     if (moving) return;   // карточка уже показывает следующую остановку, но нить ещё в пути
     if (current >= STOPS.length && window.FINALE) { openFinale(); return; }
     const p = window.STOP_PAGES && window.STOP_PAGES[current];
-    if (p) { needleAway(); animate(cardEl, { opacity: 0, translateY: 12, duration: REDUCE ? 0 : 300, ease: 'inQuad' }); p.open(needleBack); }
+    if (p && !opening) openStop(current, p);
   });
+
+  // ---------- карта → остановка: маркер разрастается в виньетку, виньетка раскрывается в лист ----------
+  // Игла карты протыкает бумагу у маркера, маркер растёт в круглую виньетку с главной фотографией месяца
+  // (большое перемещение, inOutCubic), виньетка раскрывается в лист. Назад лист сворачивается в маркер,
+  // и маркер зашивается нитью (sewMarker).
+  let opening = false, openMk = null;
+  const mkCenter = (i) => { const r = stopMk[i].mk.n.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+  function openStop(i, p) {
+    opening = true;
+    animate(cardEl, { opacity: 0, translateY: 12, duration: REDUCE ? 0 : 300, ease: 'inQuad' });
+    // игла карты уходит в бумагу (одна игла: дальше её на листе нет)
+    if (window.THREAD) {
+      const o = mapNeedle();
+      window.THREAD.setTheme(''); window.THREAD.placeAt(o.tip, o.u);
+      window.THREAD.dive({ dur: 320 }).then(() => window.THREAD.hide());
+    }
+    needle.classList.add('is-away');
+    const mk = stopMk[i].mk.n; openMk = mk; mk.classList.add('is-open');
+    if (REDUCE) { opening = false; p.open(needleBack); return; }
+    const s = STOPS[i], c0 = mkCenter(i);
+    const R = Math.round(Math.min(W * 0.36, H * 0.24, 170)), cx = W / 2, cy = H * 0.46;
+    const v = document.createElement('div');
+    v.className = 'vignette' + (s.photo ? ' has-photo' : '') + (s.night ? ' is-night' : '') + (s.fog ? ' is-fog' : '');
+    v.style.width = v.style.height = R * 2 + 'px';
+    if (s.photo) v.style.backgroundImage = `url(${s.photo})`;
+    else v.innerHTML = `<span>${s.short}</span>`;
+    v.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(v);
+    const s0 = 11 / (R * 2);
+    utils.set(v, { translateX: c0[0] - R, translateY: c0[1] - R, scale: s0 });
+    const grow = () => animate(v, { translateX: cx - R, translateY: cy - R, scale: 1, duration: 1100, ease: 'inOutCubic' }).then(() => {
+      // виньетка раскрывается в лист: лист проступает из её круга, фото тает поверх
+      window.StopKit.nextFx = {
+        open(root) {
+          const hyp = Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy)) + 4, o = { r: R };
+          const clip = () => { root.style.clipPath = `circle(${o.r.toFixed(1)}px at ${cx.toFixed(1)}px ${cy.toFixed(1)}px)`; };
+          clip();
+          animate(o, { r: hyp, duration: 900, ease: 'inOutCubic', onUpdate: clip, onComplete: () => { root.style.clipPath = ''; } });
+          animate(v, { opacity: 0, scale: 1.06, duration: 450, delay: 200, ease: 'inQuad', onComplete: () => v.remove() });
+        },
+        close(root) {
+          // лист сворачивается в маркер: круг сжимается к точке месяца на карте
+          const c1 = mkCenter(i), hyp = Math.hypot(W, H), o = { r: hyp, x: W / 2, y: H / 2 };
+          const clip = () => { root.style.clipPath = `circle(${o.r.toFixed(1)}px at ${o.x.toFixed(1)}px ${o.y.toFixed(1)}px)`; };
+          clip();
+          return animate(o, { r: 4, x: c1[0], y: c1[1], duration: 1000, ease: 'inOutCubic', onUpdate: clip });
+        },
+      };
+      opening = false;
+      p.open(needleBack);
+    });
+    setTimeout(grow, 260);
+  }
+  // маркер «зашивается»: игла выходит, нить спиралью заливает пустой маркер
+  function sewMarker() {
+    const mk = openMk; openMk = null;
+    if (!mk) return;
+    if (REDUCE) { mk.classList.remove('is-open'); return; }
+    const sv = document.createElementNS(NS, 'svg');
+    sv.setAttribute('class', 'mk-sew'); sv.setAttribute('viewBox', '-6 -6 12 12');
+    let d = '';
+    for (let k = 0; k <= 60; k++) { const t = k / 60, a = t * Math.PI * 2 * 3.2, r = 4.4 * (1 - t); d += (k ? 'L' : 'M') + (Math.cos(a) * r).toFixed(2) + ' ' + (Math.sin(a) * r).toFixed(2); }
+    const path = el('path', { d }, sv);
+    mk.appendChild(sv);
+    const len = path.getTotalLength();
+    path.style.strokeDasharray = `${len} ${len}`; path.style.strokeDashoffset = len;
+    animate(path, { strokeDashoffset: [len, 0], duration: 750, delay: 120, ease: 'outCubic', onComplete: () => { mk.classList.remove('is-open'); sv.remove(); } });
+  }
   btnOverview.addEventListener('click', backToOverview);
   btnPrev.addEventListener('click', () => go(current - 1));
   btnNext.addEventListener('click', () => go(current + 1));
   STOPS.forEach((s, i) => {
-    const li = document.createElement('li'); if (s.fog) li.classList.add('is-fog');
+    const li = document.createElement('li'); if (s.fog) li.classList.add('is-fog'); if (s.skip) li.classList.add('is-skip');
     const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', `${s.month}: ${s.name}`);
     b.addEventListener('click', () => go(i)); li.appendChild(b); knotsEl.appendChild(li);
   });

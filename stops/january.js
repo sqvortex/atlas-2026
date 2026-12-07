@@ -8,9 +8,9 @@
   const LIZA = 'Лиза', VLAD = 'Владислав';
 
   function open(onClose) {
-    // весь январь — один тёмный лист: метель, утро, вечер на фото остановки
-    const sh = K.Shell({ title: 'Январь 2026', steps: 3, onClose, cls: 'is-night' });
-    K.run(sh, [blizzard, alive, heater]);
+    // весь январь — один тёмный лист и два экрана: метель со спичкой → утро с цитатой
+    const sh = K.Shell({ title: 'Январь 2026', steps: 2, onClose, cls: 'is-night' });
+    K.run(sh, [blizzard, alive]);
   }
 
   // ---------- 2. спичка в метель: чиркнуть, держать огонёк, найти дорогу ----------
@@ -224,58 +224,21 @@
       <p class="quote__time">06:41</p>
       <p class="quote__text">${text.split(' ').map((w) => `<span>${w}</span>`).join(' ')}</p>
       <p class="quote__by">${VLAD}</p>
-      <div class="thread"></div>
+      <div class="slips"></div>
     </div></div>`;
-    const thread = el.querySelector('.thread');
-    const msgs = [
-      K.message({ who: 'her', name: LIZA, time: '06:43', voice: V('05', 21) }),
-      K.message({ who: 'his', name: VLAD, time: '06:44', text: 'бедняжка 🥺' }),
-    ];
+    const thread = el.querySelector('.slips');
+    const msgs = [K.slip('her', '06:43', null, V('05', 21)), K.slip('his', '06:44', 'бедняжка 🥺')];
     msgs.forEach((m) => { thread.appendChild(m.el); });
-    msgs[0].voice.onEnd = () => K.reveal([msgs[1].el], 300);
     return {
       theme: 'night',
       enter() {
         sh.root.classList.remove('on-photo'); sh.root.classList.add('is-night'); sh.snow.set(0.18, false);
+        // цитата проступает целиком (одно появление), потом её голосовое и его ответ
         const words = el.querySelectorAll('.quote__text span');
-        animate(words, { opacity: [0, 1], translateY: [8, 0], filter: ['blur(4px)', 'blur(0px)'], duration: K.REDUCE ? 0 : 700, delay: stagger(K.REDUCE ? 0 : 140, { start: 300 }), ease: 'outCubic' });
-        animate(el.querySelector('.quote__by'), { opacity: [0, 1], duration: 600, delay: K.REDUCE ? 0 : 300 + words.length * 140 + 300 });
-        K.reveal([msgs[0].el], K.REDUCE ? 0 : 300 + words.length * 140 + 900);
-        setTimeout(() => { K.reveal([msgs[1].el], 0); }, K.REDUCE ? 0 : 300 + words.length * 140 + 9000);
-        setTimeout(() => sh.showNext(), K.REDUCE ? 0 : 300 + words.length * 140 + 1400);
-      },
-      leave() { K.stopAllVoices(); },
-    };
-  }
-
-  // ---------- 4. вечер: фото остановки, печка починена, голос радостный ----------
-  function heater(el, sh) {
-    el.innerHTML = `<div class="jw">
-      <img class="jw__img" src="${M}stop.jpg" alt="Остановка вечером 8 января"><div class="jw__veil"></div>
-      <div class="jw__head"><p class="jm__date">8 января 2026 · <b>вечер</b></p><p class="jm__time">20:25</p>
-        <p class="jm__sub">Печку ты починила сама.</p></div>
-      <div class="sheet"><div class="thread"></div></div></div>`;
-    const sheet = el.querySelector('.sheet'), thread = el.querySelector('.thread'), head = el.querySelectorAll('.jw__head > *');
-    const msgs = [
-      K.message({ who: 'her', name: LIZA, time: '20:25', voice: V('11', 3.5) }),
-      K.message({ who: 'his', name: VLAD, time: '20:29', text: 'У тебя вообще другой голос)' }),
-      K.message({ who: 'his', name: VLAD, time: '20:30', text: 'Тут какой-то дединсайдик, а тут радостный' }),
-      K.message({ who: 'her', name: LIZA, time: '20:31', voice: V('14', 6.4) }),
-    ];
-    msgs.forEach((m) => thread.appendChild(m.el));
-    utils.set([...head, ...msgs.map((m) => m.el)], { opacity: 0 });
-    return {
-      theme: 'night', bg: '#0F1724',
-      enter() {
-        sh.root.classList.add('on-photo'); sh.snow.set(0.2, false);
-        K.reveal(head, 300, 260);
-        K.later(() => {
-          sheet.style.visibility = 'visible';
-          animate(sheet, { opacity: [0, 1], duration: K.REDUCE ? 0 : 160, ease: 'linear' });
-          animate(sheet, { translateY: [40, 0], duration: K.REDUCE ? 0 : 700, ease: 'outCubic' });
-          K.reveal(msgs.map((m) => m.el), K.REDUCE ? 0 : 250, 900);
-        }, 1600);
-        K.later(() => sh.showNext(), 1600 + 250 + msgs.length * 900 + 600);
+        animate(words, { opacity: [0, 1], filter: ['blur(5px)', 'blur(0px)'], duration: K.REDUCE ? 0 : 900, delay: K.REDUCE ? 0 : 300, ease: 'outCubic' });
+        animate(el.querySelector('.quote__by'), { opacity: [0, 1], duration: K.REDUCE ? 0 : 600, delay: K.REDUCE ? 0 : 1000, ease: 'outCubic' });
+        K.reveal(msgs.map((m) => m.el), K.REDUCE ? 0 : 1600, 500);
+        setTimeout(() => sh.showNext(), K.REDUCE ? 0 : 2600);
       },
       leave() { K.stopAllVoices(); },
     };

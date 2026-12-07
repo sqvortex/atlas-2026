@@ -148,3 +148,23 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .mk-stop.is-fog.is-passed::after { background: var(--ink-3); }
 #app.is-overview .mk-stop { pointer-events: none; }
 #app.is-overview .mk-stop::after { width: 6px; height: 6px; border-width: 1.2px; }
+
+/* глава «Туман»: июль — сентябрь одним серым участком, без остановок внутри */
+.mk-stop.is-skip, .lb-month.is-skip { display: none !important; }
+.knots li.is-skip { display: none; }
+.knots li.is-fog:not(.is-skip) { max-width: 52px; flex: 2.4; }
+.knots li.is-fog:not(.is-skip)::before { background: repeating-linear-gradient(90deg, var(--ink-3) 0 3px, transparent 3px 6px); }
+
+/* ---------- карта → остановка: виньетка месяца (app.js openStop) ---------- */
+.vignette { position: fixed; left: 0; top: 0; z-index: 21; border-radius: 50%; pointer-events: none; transform-origin: 50% 50%;
+  background: var(--snow) center / cover no-repeat; display: grid; place-items: center;
+  box-shadow: 0 0 0 1.5px var(--thread), 0 0 0 6px var(--snow), 0 0 0 7px var(--ink), 0 22px 40px -24px rgba(15, 23, 36, .7); }
+.vignette.is-night { background-color: #0F1724; }
+.vignette.is-fog { background-color: var(--snow-2); }
+.vignette span { font: italic 400 34px/1 var(--serif); color: var(--ink); letter-spacing: -.01em; }
+.vignette.is-night span { color: var(--snow); }
+.vignette.is-fog span { color: var(--ink-2); }
+/* маркер, из которого вышла виньетка, пуст, пока лист открыт; на возврате его зашивает нить */
+.mk-stop.is-open::after { background: var(--snow) !important; }
+.mk-sew { grid-area: 1/1; width: 11px; height: 11px; overflow: visible; transform: scale(1.35); pointer-events: none; }
+.mk-sew path { fill: none; stroke: var(--thread); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }

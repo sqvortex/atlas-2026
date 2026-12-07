@@ -28,14 +28,27 @@
 .fn-tail { fill: none; stroke: var(--thread); stroke-width: 1.6; stroke-linecap: round; }
 .fn-needle-body { fill: #DDE3E8; stroke: var(--ink); stroke-width: .8; }
 .fn-needle-eye { fill: var(--snow); stroke: var(--ink); stroke-width: .7; }
-.fn-satin line { stroke-linecap: round; stroke-width: 2.1; }
-.fn-edge { fill: none; stroke: #F08A9A; stroke-width: .7; }
+/* гладь: стежок — нитка (основа + блик); светлая и тёмная половины луча */
+.fn-satin line { stroke-linecap: round; }
+.fn-s1 { stroke: #B0213A; stroke-width: 2.3; }
+.fn-s2 { stroke: #841529; stroke-width: 2.3; }
+.fn-h1 { stroke: #D45A6C; stroke-width: .7; opacity: .75; }
+.fn-h2 { stroke: #A8344A; stroke-width: .6; opacity: .7; }
+.fn-edge { fill: none; stroke: #6E1022; stroke-width: 1.1; stroke-dasharray: 3.2 1.1; stroke-linejoin: round; }
+#finale.is-night .fn-edge { stroke: #C23A50; }
+.fn-knot-c { fill: var(--thread); stroke: #6E1022; stroke-width: .8; }
+.fn-knot-t { fill: none; stroke: #D45A6C; stroke-width: .8; stroke-linecap: round; }
+.fn-knot { transform-box: fill-box; transform-origin: center; }
+.fn-ring { fill: none; stroke: var(--frost); stroke-width: .8; }
+.fn-hit { fill: transparent; pointer-events: all; cursor: pointer; }
+.fn-sky svg { pointer-events: none; }
+.fn-sky .fn-hit { pointer-events: all; }
 
 .fn-foot { display: grid; gap: 10px; justify-items: center; min-height: 92px; align-content: end; }
 .fn-count { display: flex; align-items: baseline; gap: 14px; font: 400 clamp(40px, 12vw, 58px)/1 var(--serif); font-variant-numeric: lining-nums tabular-nums; }
 .fn-count small { font: italic 400 17px/1 var(--serif); color: var(--fg2); }
 .fn-cap { max-width: 36ch; font: 400 14px/1.45 var(--sans); color: var(--fg2); }
-.fn-btn { padding: 15px 30px 16px; border-radius: 999px; font: 500 16px/1 var(--sans); color: var(--frost); border: 1.5px solid var(--thread-lt); box-shadow: 0 0 24px -6px rgba(224, 86, 108, .55); }
+.fn-btn { padding: 15px 30px 16px; border-radius: 999px; font: 500 16px/1 var(--sans); color: var(--frost); border: 1.5px solid var(--thread-lt); }
 .fn-btn:active { transform: translateY(1px); }
 
 /* письмо: лист атласа поверх неба */
@@ -50,5 +63,40 @@
 .fn-sheet p { font: 400 18px/1.62 var(--serif); margin: 0 0 14px; max-width: 34em; text-wrap: pretty; }
 .fn-sign { margin-top: 22px; font: italic 400 22px/1 var(--serif); color: var(--thread-dk); text-align: right; padding-right: 6px; }
 .fn-sheet-close { display: block; margin: 30px auto 0; padding: 13px 24px 14px; border-radius: 999px; font: 500 15px/1 var(--sans); color: var(--ink); border: 1px solid var(--ink-3); }
+
+/* подсказка: коснись звезды */
+.fn-tap { display: inline-flex; align-items: center; gap: 10px; font: 500 17px/1.2 var(--sans); color: var(--frost); letter-spacing: .01em; }
+.fn-tap-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--thread); box-shadow: 0 0 0 3px rgba(220, 230, 234, .18); }
+
+/* мост: цифры года — карточки атласа, листаются сами */
+.fn-bridge { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; padding: calc(var(--safe-t) + 60px) 28px calc(var(--safe-b) + 54px); background: var(--snow); }
+.fn-bridge[hidden] { display: none; }
+.fn-bcards { position: relative; width: min(100%, 360px); display: grid; }
+.fn-bcard { grid-area: 1 / 1; display: grid; justify-items: center; text-align: center; align-content: center; }
+.fn-bcard > * { opacity: 0; }
+.fn-print { width: min(62vw, 230px); margin: 0 0 30px; background: #F7F9F8; padding: 7px 7px 22px; border: 1px solid #D3DADB; box-shadow: 0 18px 30px -20px rgba(8, 12, 20, .7); transform: rotate(var(--r, 0deg)); position: relative; }
+.fn-print img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
+.fn-print::before, .fn-print::after { content: ""; position: absolute; width: 16px; height: 2.2px; border-radius: 2px; background: var(--thread); }
+.fn-print::before { left: -5px; top: 12px; transform: rotate(-38deg); }
+.fn-print::after { right: -5px; top: 12px; transform: rotate(38deg); }
+.fn-bnum { font: 400 clamp(68px, 21vw, 104px)/.95 var(--serif); letter-spacing: -.02em; color: var(--ink); font-variant-numeric: lining-nums; white-space: nowrap; }
+.fn-bcard.has-photo .fn-bnum { font-size: clamp(58px, 17vw, 88px); }
+.fn-bunit { margin-top: 8px; font: italic 400 26px/1.1 var(--serif); color: var(--thread-dk); }
+.fn-bcap { margin-top: 18px; max-width: 30ch; font: 400 16px/1.45 var(--sans); color: var(--ink-2); text-wrap: balance; }
+.fn-bdots { position: absolute; left: 0; right: 0; bottom: calc(var(--safe-b) + 30px); display: flex; justify-content: center; gap: 9px; list-style: none; margin: 0; padding: 0; }
+.fn-bdots li { width: 18px; height: 2.4px; border-radius: 2px; background: var(--ink-4); transition: background .5s; }
+.fn-bdots li.is-on { background: var(--thread); }
+
+/* письмо: крупно, на тёплой бумаге (только в финале; у Развилки свой лист) */
+#finale .fn-sheet { width: min(100%, 600px); max-height: calc(100% - var(--safe-t) - 14px); background: #FBF8F1; padding: 46px 26px calc(var(--safe-b) + 40px) 48px;
+  box-shadow: 0 -20px 50px -20px rgba(0, 0, 0, .6), inset 0 0 0 1px rgba(80, 64, 40, .08); }
+#finale .fn-sheet::before { left: 24px; top: 34px; bottom: 34px; }
+#finale .fn-hi { font: 400 clamp(36px, 10vw, 46px)/1.04 var(--serif); margin-bottom: 22px; color: var(--ink); }
+#finale .fn-sheet p:not(.fn-hi):not(.fn-sign) { font: 400 21px/1.6 var(--serif); color: #1A2433; margin: 0 0 18px; hyphens: manual; }
+#finale .fn-sign { margin-top: 26px; font: italic 400 28px/1 var(--serif); }
+#finale .fn-sheet-close { font-size: 16px; padding: 15px 28px 16px; }
+.fn-lvoice:not(:empty) { margin: -6px 0 22px; }
+.fn-lphoto { margin: 0 0 28px; background: #fff; padding: 8px; border: 1px solid #E2DED4; box-shadow: 0 14px 28px -18px rgba(30, 24, 14, .6); transform: rotate(-1deg); }
+.fn-lphoto img { display: block; width: 100%; height: auto; }
 
 @media (prefers-reduced-motion: reduce) { #finale, #finale * { transition: none !important; } }

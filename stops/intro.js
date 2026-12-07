@@ -1,11 +1,11 @@
 /* Вступление «Письмо из Минска»: после входа по слову и до титула карты.
    Игла с компаса (lock.js → INTRO.wrap) прилетает и обматывает конверт общей нитью (stops/thread.js) крест-накрест,
-   через край листа, и в перекрестье запутывается клубком; иглу уводит в бумагу под конвертом.
-   Лиза тапает (или тянет) — нить по шагам протягивается в прокол: вертикальная обвязка, горизонтальная, клубок.
+   через край листа, и в перекрестье завязывает бантик; кончик уходит в бумагу под конвертом.
+   Один жест: Лиза тянет за кончик (тап или потянуть) — бантик развязывается одним движением за 1,2 с.
    Нить не дрожит: она лежит там, где прошла игла, и только скользит вдоль себя.
    Потом клапан открывается, выезжает карточка с приветствием
-   и голосовым (media/intro/privet.ogg + media/intro/words.js; пока файлов нет, голосового просто нет).
-   «В путь» — ниточка улетает и ложится в нить карты, стартует титул.
+   и голосовым (media/intro/privet.ogg; включается в media/intro/words.js, пока там null — голосового нет, без 404).
+   «В путь» — письмо уезжает в конверт, клапан закрывается, конверт уменьшается и становится маркой в углу титула.
    Показывается сразу после входа по слову; ?intro в адресе — показать ещё раз (для проверки).
    Встраивание: подменяет window.LOCK_GATE, который ждёт титул карты (app.js) и музыка (music.js). */
 (() => {
@@ -30,7 +30,7 @@
     title: 'Тебе <em>письмо</em>',
     to: 'Елизавете',
     from: 'из Минска, в Нижний Новгород',
-    hint: 'Ниточка запуталась. Поможешь ей&nbsp;выбраться?',
+    hint: 'Потяни за кончик, и&nbsp;бантик развяжется',
     hi: 'Привет, котёнок',
     body: 'Я сделал для тебя <span class="in-nb">кое-что</span>. Это наш с тобой год, от твоего города до моего.',
     go: 'В путь',
@@ -161,11 +161,10 @@
   const envToScreen = (x, y) => [E.x + x * k, E.y + envDY + y * k];
   function layout() {
     W = innerWidth; H = innerHeight;
-    k = clamp((W - 72) / EW, .74, 1.15);
+    k = clamp((W - 48) / EW, .74, 1.15);
     const hb = head.getBoundingClientRect();
-    // конверт + хвост нити + подпись — одна группа по центру между заголовком и координатами
-    const top = hb.bottom + 34, bottom = H - 64, group = EH * k + 150;
-    E = { x: (W - EW * k) / 2, y: top + Math.max(0, (bottom - top - group) * 0.42) };
+    // конверт — по центру экрана; под ним кончик нити и подпись, сверху заголовок
+    E = { x: (W - EW * k) / 2, y: clamp((H - EH * k) / 2, hb.bottom + 28, Math.max(hb.bottom + 28, H - EH * k - 200)) };
     [svgBack, svgFront, svgFlapIn, svgFlap].forEach((s) => { s.setAttribute('viewBox', `0 0 ${W} ${H}`); });
     cardClip.style.height = `${H * 4}px`;
     envKey = '';
@@ -224,25 +223,20 @@
     await th.moveAlong([S(CX - 60, CY + 1), S(EW, CY)], { dur: 1150, ease: 'inOutSine' });
     await th.dive({ dur: 280, ring: false });
     edge('right', true);
-    // из-под перекрестья — узел-путаница: плавный трилистник с неровными петлями, без изломов
-    const u0 = [0.62, -0.78];
-    await th.emerge(C, u0, { ring: false, dur: 340 });
-    showHint(1400);                                     // подпись появляется, пока нить ещё путается
-    const ax = 12.2, ay = 11.2, rot = -0.2, cr = Math.cos(rot), sn = Math.sin(rot);
-    const tref = (t, wob) => {
-      const x = (Math.sin(t) + 2 * Math.sin(2 * t)) * ax * (1 + wob), y = (Math.cos(t) - 2 * Math.cos(2 * t)) * ay * (1 + wob);
-      return [x * cr - y * sn, x * sn + y * cr];
+    // из-под перекрестья — бантик: две петли восьмёркой (левая чуть меньше), кончик свисает вниз
+    const A1 = 44, A2 = 38, B = 25, L = 17;
+    const bow = (u) => {                              // u: 2π → 0; петли приподняты, как у настоящего банта
+      const A = u > Math.PI ? A2 : A1, sn = Math.sin(u), cs = Math.cos(u);
+      return [A * sn, -B * sn * cs - L * sn * sn];
     };
-    // старт узла — в проколе C: центр сдвигаем так, чтобы кривая начиналась там
-    const t0 = 2.55, p0 = tref(t0, 0), K0 = [CX - p0[0], CY - 4 - p0[1]];
-    const loop = [], n = 34, span = Math.PI * 2 + 0.95;
-    for (let i = 1; i <= n; i++) {
-      const t = i / n, q = tref(t0 + t * span, 0.09 * Math.sin(t * Math.PI * 3.1) + 0.12 * t);
-      loop.push(S(K0[0] + q[0], K0[1] + q[1]));
-    }
-    // хвост: вниз, левее вертикали и правее адреса, за нижний край и в бумагу под конвертом
+    const d0 = [-A2, B], dl = Math.hypot(d0[0], d0[1]);
+    await th.emerge(C, [d0[0] / dl, d0[1] / dl], { ring: false, dur: 340 });
+    showHint(1400);                                     // подпись появляется, пока бантик ещё вяжется
+    const loop = [], n = 44;
+    for (let i = 1; i <= n; i++) { const q = bow(Math.PI * 2 * (1 - i / n)); loop.push(S(CX + q[0], CY + q[1])); }
+    // кончик: вниз, левее вертикали и правее адреса, за нижний край и в бумагу под конвертом
     hole = [E.x + (CX - 30) * k, E.y + EH * k + 46];
-    await th.moveAlong([...loop, S(CX - 12, CY + 46), S(CX - 22, EH - 14), S(CX - 27, EH + 18), hole], { dur: 3400, ease: 'inOutSine', trace: true });
+    await th.moveAlong([...loop, S(CX - 14, CY + 22), S(CX - 24, EH - 14), S(CX - 28, EH + 18), hole], { dur: 3000, ease: 'inOutSine', trace: true });
     await th.dive({ dur: 420 });
     await drop;
     ready();
@@ -270,43 +264,39 @@
     if (REDUCE) return;
     inviteT = setTimeout(() => {
       if (phase !== 'idle' || !alive) return;
-      if (T() && hole) T().pulse(S(CX, CY), 0.5);
+      if (T() && hole) T().pulse(hole, 0.55);           // кончик зовёт: за него и тянуть
       animate(hint, { opacity: [1, 0.55, 1], duration: 1300, ease: 'inOutSine' });
       invite(3600);
     }, ms);
   }
 
-  // ---------- 2. Лиза помогает: каждый тап — нить протягивается на один виток ----------
-  let busy = false, queued = 0;
+  // ---------- 2. один жест: Лиза тянет за кончик — бантик развязывается одним движением ----------
   const STUB = 38;                                     // кончик нити, который остаётся лежать у прокола
   // кончик лежит на листе под конвертом (конверт потом наезжает на него)
   const stubHost = document.createElement('div');
   stubHost.style.cssText = 'position:absolute;inset:0;pointer-events:none';
   root.insertBefore(stubHost, svgBack);
-  async function pull() {
+  async function untie() {
     if (phase !== 'idle') return;
-    if (busy) { queued = Math.min(queued + 1, 2); return; }
-    busy = true; invite(4200);
+    phase = 'untie'; clearTimeout(inviteT);
+    animate(hint, { opacity: 0, translateY: 6, duration: D(400) });
     const th = T();
-    if (th && steps.length && stepAt < steps.length) {
-      if (stepAt === 0) animate(hint, { opacity: 0.4, duration: D(400) });
-      th.pulse(hole, 0.4);
-      const d0 = [1000, 1200, 1700][stepAt] || 1200;
-      if (stepAt === 0) { edge('top', false, 200); setTimeout(() => edge('bot', false, 220), D(d0 * 0.75)); }
-      if (stepAt === 1) { edge('left', false, 200); setTimeout(() => edge('right', false, 220), D(d0 * 0.75)); }
-      // клубок протягивается не целиком: из прокола под конвертом остаётся кончик нити, общая нить не пропадает.
-      // Конверт потом съезжает на него, а из-под конверта ниточка выходит уже к «В путь»
-      const lastStep = stepAt === steps.length - 1;
-      const to = lastStep ? Math.max(stepAt ? steps[stepAt - 1] : 0, steps[stepAt] - STUB) : steps[stepAt];
-      await th.pullTo(to, { dur: [1000, 1200, 1700][stepAt] || 1200, ease: 'inOutSine' });
-      stepAt++;
-    } else stepAt = steps.length;
-    busy = false;
-    if (stepAt >= steps.length) { if (th) { th.commit(stubHost); th.clear(); } lastKnot = hole ? hole.slice() : null; queued = 0; finishUnwind(); return; }
-    if (queued) { queued--; pull(); }
+    if (th && steps.length) {
+      if (window.StopKit && window.StopKit.haptic) window.StopKit.haptic();
+      th.pulse(hole, 0.5);
+      const dur = 1200, total = steps[steps.length - 1], f1 = steps[0] / total, f2 = (steps[1] || total) / total;
+      // нить уходит с кромок по очереди: сначала вертикальная обвязка, потом горизонтальная
+      const at = (f) => D(dur * (0.18 + 0.82 * f));
+      edge('top', false, 200); setTimeout(() => edge('bot', false, 220), at(f1 * 0.8));
+      setTimeout(() => edge('left', false, 200), at(f1)); setTimeout(() => edge('right', false, 220), at(f2 * 0.9));
+      await th.pullTo(Math.max(0, total - STUB), { dur: D(dur), ease: 'inOutSine' });
+      th.commit(stubHost); th.clear();
+    }
+    lastKnot = hole ? hole.slice() : null;
+    phase = 'idle'; finishUnwind();
   }
-  root.addEventListener('pointerdown', (e) => { if (phase === 'idle') { e.preventDefault(); pull(); } });
-  sr.addEventListener('click', async () => { if (phase !== 'idle') return; while (phase === 'idle') { await pull(); if (busy) break; } });
+  root.addEventListener('pointerdown', (e) => { if (phase === 'idle') { e.preventDefault(); untie(); } });
+  sr.addEventListener('click', () => untie());
 
   // ---------- конверт открывается ----------
   let gateResolve;
@@ -428,7 +418,8 @@
     animate(o, { v: 0, duration: 1100, ease: 'inOutSine', onUpdate: () => { tailM.style.strokeDashoffset = o.v; } });
   }
 
-  // голосовое: появится само, когда рядом будут privet.ogg и words.js
+  // голосовое «Привет, котёнок»: media/intro/words.js лежит всегда (без 404); пока в нём INTRO_WORDS = null — голосового нет.
+  // Когда Владислав запишет privet.ogg (+ privet.mp3 для iPhone) и в words.js появятся слова — карточка покажет плеер.
   {
     const s = document.createElement('script');
     s.src = 'media/intro/words.js';
@@ -445,28 +436,72 @@
   }
   let introVoice = null;
 
-  // ---------- «В путь»: ниточка улетает и ложится в нить карты ----------
+  // ---------- «В путь»: письмо уезжает в конверт, конверт становится маркой в углу титула ----------
+  // Matched cut без наплыва: лист атласа под письмом тот же, что у титула; уходят только сетка и рамка,
+  // а сам конверт уменьшается и ложится маркой в левый верхний угол листа карты.
+  const STAMP_W = 46, STAMP_H = 56;
+  function stampSpot() {
+    const safe = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-t')) || 0;
+    return { x: 30 + STAMP_W / 2, y: safe + 30 + STAMP_H / 2 };      // левый верхний угол: справа кнопка музыки
+  }
+  function makeStamp() {
+    const n = document.createElement('div');
+    n.className = 'atlas-stamp'; n.setAttribute('aria-hidden', 'true');
+    let perf = '';
+    for (let i = 0; i < 10; i++) perf += `<circle cx="${((i + .5) * 5.8).toFixed(1)}" cy="0" r="2.1"/><circle cx="${((i + .5) * 5.8).toFixed(1)}" cy="70" r="2.1"/>`;
+    for (let j = 0; j < 12; j++) perf += `<circle cx="0" cy="${((j + .5) * 70 / 12).toFixed(1)}" r="2.1"/><circle cx="58" cy="${((j + .5) * 70 / 12).toFixed(1)}" r="2.1"/>`;
+    let rose = '';
+    for (let k = 0; k < 6; k++) rose += `<g transform="rotate(${k * 60} 50 50)"><path d="M50 50L44.5 38L50 10L55.5 38Z" fill="${k ? '#1E2C40' : '#B0213A'}"/><path d="M50 10L55.5 38L50 50Z" fill="#000" opacity=".18"/></g>`;
+    n.innerHTML = `<svg viewBox="-3 -3 64 76"><rect width="58" height="70" class="in-stamp"/><g class="in-perf">${perf}</g>
+      <rect x="6" y="6" width="46" height="58" class="in-stamp-in"/><g transform="translate(11 9) scale(.36)">${rose}<circle cx="50" cy="50" r="5" fill="#FBF8F1" stroke="#1E2C40" stroke-width="2.5"/></g>
+      <text x="29" y="56" text-anchor="middle" class="in-stamp-t">МИНСК</text>
+      <g class="in-pm" transform="translate(6 62) rotate(-8)"><circle r="17"/><circle r="12" stroke-dasharray="1 2"/><text y="2" text-anchor="middle" class="in-pm-t in-pm-d">31·12·26</text></g></svg>`;
+    return n;
+  }
   go.addEventListener('click', async () => {
     if (phase !== 'card') return;
     phase = 'leaving';
     if (introVoice) introVoice.pause();
     animate(go, { opacity: 0, scale: .96, duration: D(300) });
     remember();
-    // письмо уходит само, без сдвига страницы: карточка ныряет в конверт, конверт чуть приподнимается и тает,
-    // лист растворяется, под ним проявляется титул карты; ниточку дальше ведёт игла (stops/guide.js)
     gateResolve();
     if (window.GUIDE) window.GUIDE.adopt(knotPos);
-    const env = [svgBack, svgFront, stubHost, ...root.querySelectorAll(':scope > svg.th-paper')];
-    const o = { t: 0 }, top0 = cardFinal ? cardFinal.top : 0, ch0 = card.offsetHeight;
     root.classList.add('is-moving');
-    if (cardFinal) animate(o, { t: 1, duration: D(520), ease: 'inCubic', onUpdate: () => placeCard(1, top0 + o.t * ch0 * 0.55, cardFinal.left) });
-    // слои конверта уже сдвинуты на envDY своим transform: подъём на 14 px считаем от него
-    animate([svgFlapIn, svgFlap], { opacity: 0, duration: D(700), delay: D(260), ease: 'inQuad' });
-    animate([svgBack, svgFront], { opacity: 0, translateY: [envDY, envDY - 14], duration: D(700), delay: D(260), ease: 'inQuad' });
-    animate(env.slice(2), { opacity: 0, translateY: -14, duration: D(700), delay: D(260), ease: 'inQuad' });
-    animate(card, { opacity: 0, duration: D(600), delay: D(260), ease: 'inQuad' });
-    animate([head, hint, coords], { opacity: 0, duration: D(400), ease: 'inQuad' });
-    await play(root, { opacity: [1, 0], duration: D(700), delay: D(420), ease: 'inOutQuad' });
+    animate([head, hint, coords, tailSvg, stubHost, ...root.querySelectorAll(':scope > svg.th-paper')], { opacity: 0, duration: D(450), ease: 'inQuad' });
+    // 1) письмо уезжает обратно в карман
+    if (cardFinal) {
+      const top0 = cardFinal.top, dy = E.y + envDY + 136 * k - top0, o = { t: 0 };
+      await play(o, { t: 1, duration: D(700), ease: 'inOutCubic', onUpdate: () => placeCard(1, top0 + o.t * dy, cardFinal.left) });
+    }
+    card.style.opacity = 0;
+    // 2) клапан закрывается
+    const f = { s: -1 };
+    await play(f, {
+      s: 1, duration: D(560), ease: 'inOutSine',
+      onUpdate: () => {
+        if (f.s > 0) { flapS = f.s; flapInS = 0; svgFlap.style.opacity = 1; svgFlapIn.style.opacity = 0; }
+        else { flapS = 0; flapInS = f.s; svgFlap.style.opacity = 0; svgFlapIn.style.opacity = 1; }
+        placeEnv();
+      },
+    });
+    // 3) лист письма становится листом атласа (тот же цвет бумаги), конверт летит в угол и уменьшается до марки
+    const wrapEl = document.createElement('div');
+    wrapEl.className = 'in-envwrap';
+    svgBack.before(wrapEl);
+    [svgBack, svgFlapIn, cardClip, svgFront, svgFlap].forEach((n) => wrapEl.appendChild(n));
+    const cx = E.x + EW * k / 2, cy = E.y + envDY + EH * k / 2, spot = stampSpot();
+    wrapEl.style.transformOrigin = `${cx.toFixed(1)}px ${cy.toFixed(1)}px`;
+    const sc = (STAMP_W + 18) / (EW * k);
+    animate([grat, ...root.querySelectorAll(':scope > .in-grain')], { opacity: 0, duration: D(900), ease: 'inOutSine' });
+    animate(root, { backgroundColor: ['rgba(238,242,241,1)', 'rgba(238,242,241,0)'], duration: D(900), delay: D(150), ease: 'inOutSine' });
+    await play(wrapEl, { translateX: spot.x - cx, translateY: spot.y - cy, scale: sc, rotate: 5, duration: D(1150), ease: 'inOutCubic' });
+    // 4) на месте конверта — марка: она остаётся на титуле
+    const stamp = makeStamp();
+    stamp.style.left = `${(spot.x - STAMP_W / 2).toFixed(1)}px`; stamp.style.top = `${(spot.y - STAMP_H / 2).toFixed(1)}px`;
+    stamp.style.width = `${STAMP_W}px`; stamp.style.height = `${STAMP_H}px`;
+    (document.getElementById('app') || document.body).appendChild(stamp);
+    animate(stamp, { opacity: [0, 1], scale: [1.18, 1], rotate: [5, 4], duration: D(420), ease: 'outCubic' });
+    await play(wrapEl, { opacity: 0, duration: D(320), ease: 'inQuad' });
     alive = false; root.remove();
   });
   // кончик нитки на экране (с учётом улетающего листа): отсюда общая игла (stops/thread.js) ведёт её дальше
