@@ -45,7 +45,7 @@
       animate(note, { opacity: 0, duration: 300, ease: 'inQuad', onComplete: () => { note.textContent = 'Бронь: 15-е, ночь'; animate(note, { opacity: [0, 1], duration: 500, ease: 'outCubic' }); } });
       K.reveal(s2.map((m) => m.el), 500, 400);
       K.reveal([night], 1400, 0);
-      K.later(() => { const pad = el.querySelector('.scene__pad'); pad.scrollTo({ top: pad.scrollTop + 260, behavior: K.REDUCE ? 'auto' : 'smooth' }); }, 1500);
+      K.later(() => { const pad = el.querySelector('.scene__pad'); K.glide(pad, pad.scrollHeight, 3200); }, 1800);
     }));
     anime.utils.set([top, page, night], { opacity: 0 });
     return {
@@ -53,6 +53,8 @@
       enter() {
         sh.root.classList.remove('on-photo', 'is-night'); sh.snow.set(0, true);
         K.reveal([top, page], 150, 400);
+        // календарь ниже экрана: после паузы на чтение лист сам доезжает до него
+        K.later(() => { const pad = el.querySelector('.scene__pad'), pr = pad.getBoundingClientRect(), cr = page.getBoundingClientRect(), over = cr.bottom + 16 - pr.bottom; if (over > 0) K.glide(pad, pad.scrollTop + over); }, 2600);
         sh.showNext();
       },
     };

@@ -2,7 +2,7 @@
    Один живой туман на всю главу: наползает в июле, стоит в августе (букет 7 августа), в сентябре Лиза протирает его пальцем. */
 (() => {
   'use strict';
-  const { animate, utils } = anime;
+  const { animate, utils, createTimeline } = anime;
   const K = window.StopKit, { T } = K;
 
   // живой туман: пелена + три слоя шума плывут навстречу.
@@ -152,9 +152,29 @@
                 animate(sepPad, { opacity: [0, 1], duration: K.REDUCE ? 0 : 600 });
         fog.st.gx = hx; fog.st.gy = hy;
         animate(fog.st, { glow: [0, 0.6], duration: K.REDUCE ? 0 : 2200, ease: 'inOutSine' });
-        later(() => { animate(hint, { opacity: [0, 1], scale: [0.94, 1], duration: K.REDUCE ? 0 : 600, ease: 'outCubic' }); armWipe(); armIdle(); }, 2400);
+        later(() => { animate(hint, { opacity: [0, 1], scale: [0.94, 1], duration: K.REDUCE ? 0 : 600, ease: 'outCubic' }); armWipe(); armIdle(); demo(); }, 2400);
       }, 2700);
     }
+    // подсказка жестом: призрачный палец сам протирает полоску тумана, пока Лиза не коснётся
+    let demoT = 0, demoOn = true, finger = null;
+    function demo() {
+      if (!alive || cleared || !demoOn || K.REDUCE) return;
+      const cv = fog.cv, w = cv.clientWidth || 393, h = cv.clientHeight || 700;
+      if (!finger) { finger = document.createElement('i'); finger.className = 'fc-finger'; el.appendChild(finger); }
+      const x0 = w * 0.28, x1 = w * 0.72, y0 = h * 0.62, o = { t: 0 };
+      utils.set(finger, { left: x0 + 'px', top: y0 + 'px', opacity: 0, scale: 1.25 });
+      createTimeline()
+        .add(finger, { opacity: [0, 0.9], scale: [1.25, 1], duration: 450, ease: 'outCubic' })
+        .add(o, { t: 1, duration: 1700, ease: 'inOutSine', onUpdate: () => {
+          if (!demoOn) return;
+          const x = x0 + (x1 - x0) * o.t, y = y0 + Math.sin(o.t * Math.PI * 2) * 26;
+          finger.style.left = x + 'px'; finger.style.top = y + 'px';
+          fog.dab(x, y, 16, 0.22);
+        } })
+        .add(finger, { opacity: 0, scale: 1.2, duration: 400, ease: 'inQuad' });
+      demoT = setTimeout(demo, 6500);
+    }
+    function stopDemo() { demoOn = false; clearTimeout(demoT); if (finger) { animate(finger, { opacity: 0, duration: 200 }); } }
     // подсказка мягко дышит, если Лиза 8 секунд не трогает туман; сам туман без касания не уходит
     function armIdle() {
       clearTimeout(idleT); if (pulse) { pulse.pause(); pulse = null; }
@@ -182,6 +202,7 @@
         if (cleared) return;
         down = true; last = null; cv.setPointerCapture(e.pointerId);
         if (pulse) { pulse.pause(); pulse = null; }
+        stopDemo();
         if (!hintGone) { hintGone = true; animate(hint, { opacity: 0, scale: 0.96, duration: K.REDUCE ? 0 : 400, ease: 'inQuad' }); }
         const p = pos(e); ripple(p.x, p.y); rub(p.x, p.y); clearTimeout(idleT);
       });
@@ -198,7 +219,7 @@
       animate(fog.cv, { opacity: 0, duration: K.REDUCE ? 0 : 1800, ease: 'inOutSine', onComplete: () => { fog.stop(); fog.cv.remove(); } });
       later(() => {
         K.reveal(disc.map((m) => m.el), 0, 900);
-        disc.forEach((m, i) => later(() => { const r = m.el.getBoundingClientRect(), pr = sepPad.getBoundingClientRect(), over = r.bottom + 14 - pr.bottom; if (over > 0) sepPad.scrollTo({ top: sepPad.scrollTop + over, behavior: K.REDUCE ? 'auto' : 'smooth' }); }, i * 900 + 80));
+        disc.forEach((m, i) => later(() => { const r = m.el.getBoundingClientRect(), pr = sepPad.getBoundingClientRect(), over = r.bottom + 14 - pr.bottom; if (over > 0) K.glide(sepPad, sepPad.scrollTop + over); }, i * 900 + 80));
         sh.showNext('К октябрю');
       }, 1600);
     }

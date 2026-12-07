@@ -289,7 +289,7 @@
       g.msgs.forEach((m) => { th.appendChild(m.el); seq.push(m.el); });
     });
     utils.set(seq, { opacity: 0 });
-    // больше трёх сообщений — проявляются вместе (см. reveal), лист сам не докручивается
+    // больше трёх сообщений — проявляются вместе (см. reveal), потом лист медленно докручивается
     const many = seq.length > 3, gap = many ? 0 : (c.gap || 650);
     return {
       theme: c.night === false ? 'day' : c.night ? 'night' : undefined,
@@ -301,12 +301,26 @@
         const pad = el.querySelector('.scene__pad');
         if (!many) seq.forEach((m, i) => later(() => {
           const r = m.getBoundingClientRect(), pr = pad.getBoundingClientRect(), over = r.bottom + 14 - pr.bottom;
-          if (over > 0) pad.scrollTo({ top: pad.scrollTop + over, behavior: REDUCE ? 'auto' : 'smooth' });
+          if (over > 0) glide(pad, pad.scrollTop + over);
         }, 200 + i * gap + 80));
+        // много сообщений сразу: пауза на чтение верха, потом лист медленно едет вниз до последнего
+        else later(() => glide(pad, pad.scrollHeight, Math.min(9000, Math.max(2000, (pad.scrollHeight - pad.clientHeight) * 14))), 3200);
         sh.showNext(c.next);
       },
       leave() { stopAllVoices(); },
     };
   };
-  window.StopKit = { nextFx: null, slip, stitchUnder, haptic, Shell, voice, message, reveal, noiseCanvas, stopAllVoices, REDUCE, run, swap, T, TV, later, chatScene };
+  // плавная докрутка: медленно, чтобы успеть прочитать; касание или колесо её останавливает
+  function glide(pad, top, ms) {
+    if (!pad) return null;
+    top = Math.max(0, Math.min(top, pad.scrollHeight - pad.clientHeight));
+    const dist = Math.abs(top - pad.scrollTop); if (dist < 2) return null;
+    if (REDUCE) { pad.scrollTop = top; return null; }
+    const o = { y: pad.scrollTop };
+    const a = animate(o, { y: top, duration: ms || Math.min(4200, Math.max(1100, dist * 9)), ease: 'inOutSine', onUpdate: () => { pad.scrollTop = o.y; } });
+    const stop = () => { a.pause(); pad.removeEventListener('pointerdown', stop); pad.removeEventListener('wheel', stop); };
+    pad.addEventListener('pointerdown', stop, { once: true }); pad.addEventListener('wheel', stop, { once: true, passive: true });
+    return a;
+  }
+  window.StopKit = { glide, nextFx: null, slip, stitchUnder, haptic, Shell, voice, message, reveal, noiseCanvas, stopAllVoices, REDUCE, run, swap, T, TV, later, chatScene };
 })();
