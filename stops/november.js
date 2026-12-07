@@ -132,7 +132,7 @@
   }
 
   window.STOP_PAGES[11] = { open(onClose) {
-    const sh = K.Shell({ title: 'Ноябрь 2026', steps: 3, onClose, cls: 'is-night' });
+    const sh = K.Shell({ title: 'Ноябрь 2026', steps: 2, onClose, cls: 'is-night' });
     K.run(sh, [call, morning]);
   } };
 })();
