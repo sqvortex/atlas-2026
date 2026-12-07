@@ -328,8 +328,8 @@
 
   function showAfterText() {
     ui.h.textContent = 'С Новым годом, котёнок';
-    ui.sub.textContent = 'Нить дошла до конца';
-    ui.foot.innerHTML = '<p class="fn-cap fn-cap--c">Двенадцать месяцев — двенадцать звёзд. Нить прошла через каждую и&nbsp;пришла к&nbsp;тебе.</p><button class="fn-btn" type="button">Открыть письмо</button>';
+    ui.sub.textContent = 'Звезда между нами';
+    ui.foot.innerHTML = '<p class="fn-cap fn-cap--c">Двенадцать месяцев — двенадцать звёзд. Нить прошла через каждую, и&nbsp;между нами загорелась ещё одна.</p><button class="fn-btn" type="button">Открыть письмо</button>';
     ui.foot.querySelector('.fn-btn').addEventListener('click', openLetter);
     if (window.FORK) window.FORK.attach(ui.foot, ui.letter); // скрытая глава (stops/fork.js): строка-намёк после письма
     animate([ui.h, ui.sub, ui.foot], { opacity: [0, 1], translateY: [10, 0], duration: REDUCE ? 0 : 900, delay: (_, i) => i * 220, ease: 'outCubic' });
