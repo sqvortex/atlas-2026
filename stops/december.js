@@ -111,6 +111,8 @@
     }
     send.addEventListener('click', doSend);
     utils.set([...top, draft, kb], { opacity: 0 });
+    // 07.12: тёмная клавиатура на той же бумажной фактуре, что и лист
+    kb.style.setProperty('--grain', sh.root.querySelector('.stop__grain').style.backgroundImage);
     return {
       theme: 'day',
       enter() {

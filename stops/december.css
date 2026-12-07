@@ -107,3 +107,5 @@
 .dec-rope--big .dec-rope__ply { stroke-width: 1.6; stroke-dasharray: 3 2.6; }
 /* 07.12: лист первого экрана светлый, клавиатура остаётся тёмной */
 .dec__kb { --snow: #0F1724; --snow-2: #1C2430; --ink: #EEF2F1; --ink-2: #B0B5B8; --ink-3: #737A80; --ink-4: #3C434D; --thread: #B0213A; --thread-dk: #B0213A; }
+.dec__kb { position: relative; }
+.dec__kb::before { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 1; background-image: var(--grain); background-size: 220px 220px; mix-blend-mode: screen; opacity: .7; }
