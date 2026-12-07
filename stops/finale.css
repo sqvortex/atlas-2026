@@ -100,3 +100,13 @@
 .fn-lphoto img { display: block; width: 100%; height: auto; }
 
 @media (prefers-reduced-motion: reduce) { #finale, #finale * { transition: none !important; } }
+/* 07.12: созвездие года — нить через 12 звёзд-месяцев к звезде в центре */
+.fn-seg { stroke: var(--thread); stroke-width: 1.8; stroke-linecap: round; stroke-dasharray: 7 3.5; }
+.fn-seg.is-fog { stroke: #8B5560; stroke-width: 1.2; stroke-dasharray: 2 5; opacity: .65; }
+.fn-mcore { fill: var(--dot); opacity: .55; transition: fill .6s, opacity .6s; }
+.fn-mstar.is-lit .fn-mcore { fill: #FFF6EC; opacity: 1; }
+.fn-mstar.is-fog .fn-mcore { fill: #8D99A6; opacity: .5; }
+.fn-mlab { font: italic 400 11px/1 var(--serif); fill: var(--fg2); opacity: .7; transition: fill .6s, opacity .6s; }
+.fn-mstar.is-lit .fn-mlab { fill: #E8A0AC; opacity: 1; }
+.fn-mstar.is-fog .fn-mlab { fill: #6B7785; }
+.fn-cap--c { margin: 0 auto 18px; text-align: center; font: italic 400 17px/1.4 var(--serif); color: var(--fg); }

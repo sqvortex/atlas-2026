@@ -102,13 +102,39 @@
     let s = 2026; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
     for (let i = 0; i < 230; i++) {
       const r = Math.sqrt(rnd()) * (R - 6), a = rnd() * Math.PI * 2, m = rnd();
-      const x = Math.cos(a) * r, y = Math.sin(a) * r; if (Math.hypot(x, y + 18) < 60) continue;
+      const x = Math.cos(a) * r, y = Math.sin(a) * r; if (Math.hypot(x, y) < 66) continue;
       el('circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: m > .97 ? 2.2 : m > .85 ? 1.4 : m > .55 ? .9 : .55, class: 'fn-st', opacity: m > .55 ? 1 : .6 }, svg);
     }
 
-    // звезда: 4 длинных луча и 4 коротких
-    const C = { x: 0, y: -18 }, W = 13;
-    const rays = []; for (let k = 0; k < 8; k++) rays.push({ a: k * Math.PI / 4 - Math.PI / 2, L: k % 2 ? 42 : (k === 0 || k === 4 ? 118 : 94), w: k % 2 ? W * .78 : W });
+    // 07.12: созвездие года. 12 звёзд-месяцев по спирали от правого края к центру; через них нить года приходит к звезде.
+    // Туман (июль–сентябрь) — тусклые звёзды, нить там тонким пунктиром.
+    const MONTHS = ['дек', 'янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя'], FOG = [7, 8, 9];
+    const defs = el('defs', {}, svg);
+    const gl = el('radialGradient', { id: 'fnGlow', r: '.5' }, defs);
+    [[0, '#FFE9D6', .6], [.35, '#E8566C', .2], [1, '#E8566C', 0]].forEach(([o, c, a]) => el('stop', { offset: o, 'stop-color': c, 'stop-opacity': a }, gl));
+    const sg = el('radialGradient', { id: 'fnSG', r: '.5' }, defs);
+    [[0, '#fff', .9], [1, '#fff', 0]].forEach(([o, c, a]) => el('stop', { offset: o, 'stop-color': c, 'stop-opacity': a }, sg));
+    const mpts = MONTHS.map((_, i) => { const t = i / 11, a = (20 - t * 330) * Math.PI / 180, r = 162 - t * 99; return [Math.cos(a) * r, Math.sin(a) * r]; });
+    const glow = el('circle', { r: 84, fill: 'url(#fnGlow)', opacity: 0 }, svg);
+    const segG = el('g', {}, svg), segs = [];
+    const path = [...mpts, [0, 0]];
+    for (let i = 0; i < path.length - 1; i++) {
+      const fog = FOG.includes(i) || FOG.includes(i + 1) && i !== 6;
+      const ln = el('line', { x1: path[i][0].toFixed(1), y1: path[i][1].toFixed(1), x2: path[i][0].toFixed(1), y2: path[i][1].toFixed(1), class: fog ? 'fn-seg is-fog' : 'fn-seg' }, segG);
+      segs.push({ ln, a: path[i], b: path[i + 1], fog });
+    }
+    const mstars = mpts.map(([x, y], i) => {
+      const g = el('g', { class: 'fn-mstar' + (FOG.includes(i) ? ' is-fog' : '') }, svg);
+      const halo = el('circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: 11, fill: 'url(#fnSG)', opacity: 0 }, g);
+      const core = el('circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: FOG.includes(i) ? 2 : 2.4, class: 'fn-mcore' }, g);
+      const l = Math.hypot(x, y) || 1;
+      const t = el('text', { x: (x + x / l * 16).toFixed(1), y: (y + y / l * 16 + 4).toFixed(1), 'text-anchor': 'middle', class: 'fn-mlab' }, g);
+      t.textContent = MONTHS[i];
+      return { g, halo, core, fog: FOG.includes(i) };
+    });
+    // звезда: 4 длинных луча и 4 коротких, гладь с разделом
+    const C = { x: 0, y: 0 }, W = 11;
+    const rays = []; for (let k = 0; k < 8; k++) rays.push({ a: k * Math.PI / 4 - Math.PI / 2, L: k % 2 ? 30 : 62, w: k % 2 ? W * .7 : W });
     const pts = []; rays.forEach((r) => { const aL = r.a - Math.PI / 8; pts.push([C.x + Math.cos(aL) * r.w, C.y + Math.sin(aL) * r.w], [C.x + Math.cos(r.a) * r.L, C.y + Math.sin(r.a) * r.L]); });
     const starD = 'M' + pts.map((p) => p.map((v) => v.toFixed(2)).join(' ')).join('L') + 'Z';
 
@@ -120,7 +146,7 @@
     rays.forEach((r, ri) => {
       const tip = [C.x + Math.cos(r.a) * r.L, C.y + Math.sin(r.a) * r.L];
       [-1, 1].forEach((side) => {
-        const aS = r.a + side * Math.PI / 8, base = [C.x + Math.cos(aS) * r.w, C.y + Math.sin(aS) * r.w], n = Math.round(r.L / 1.85);
+        const aS = r.a + side * Math.PI / 8, base = [C.x + Math.cos(aS) * r.w, C.y + Math.sin(aS) * r.w], n = Math.round(r.L / 1.5);
         const lit = side < 0;
         for (let i = 0; i < n; i++) {
           const t = i / n, t2 = Math.min(1, t + .09);
@@ -140,21 +166,21 @@
     const knot = el('g', { class: 'fn-knot', opacity: 0 }, el('g', { transform: `translate(${C.x} ${C.y})` }, svg));
     el('circle', { r: 4.6, class: 'fn-knot-c' }, knot);
     el('path', { d: 'M-2.6 -1.2a2.8 2.8 0 0 1 3.8 -1.8M-1.4 2.4a2.8 2.8 0 0 0 3.6 -1.2', class: 'fn-knot-t' }, knot);
-    const ring = el('circle', { cx: C.x, cy: C.y, r: 8, class: 'fn-ring', opacity: 0 }, svg);
+    const ring = el('circle', { cx: mpts[0][0], cy: mpts[0][1], r: 8, class: 'fn-ring', opacity: 0 }, svg);
     const hit = el('circle', { cx: 0, cy: 0, r: 200, class: 'fn-hit' }, svg);
-    // нить приходит с карты пути, игла лежит у звезды (остриё в начале координат группы)
-    const tail = el('path', { class: 'fn-tail', d: 'M 140 30 C 160 70, 166 84, 178 116 S 196 176, 232 200' }, svg);
+    // нить приходит с карты пути справа и доходит до звезды декабря; игла лежит у её конца
+    const tail = el('path', { class: 'fn-tail', d: `M 240 214 C 214 180, 190 120, ${mpts[0][0].toFixed(1)} ${mpts[0][1].toFixed(1)}` }, svg);
     const needle = el('g', {}, svg);
     el('path', { class: 'fn-needle-body', d: 'M 0 0 L 2.6 -16 L 2.4 -92 L -2.4 -92 L -2.6 -16 Z' }, needle);
     el('ellipse', { class: 'fn-needle-eye', cx: 0, cy: -84, rx: 1.1, ry: 4.2 }, needle);
-    const NEEDLE_REST = { x: 104, y: 82, r: -142 };
-    const placeNeedle = (x, y, r) => needle.setAttribute('transform', `translate(${x.toFixed(2)} ${y.toFixed(2)}) rotate(${r})`);
+    const NEEDLE_REST = { x: mpts[0][0] - 4, y: mpts[0][1] - 8, r: -150 };
+    const placeNeedle = (x, y, r) => needle.setAttribute('transform', `translate(${x.toFixed(2)} ${y.toFixed(2)}) rotate(${r}) scale(.62)`);
     placeNeedle(NEEDLE_REST.x, NEEDLE_REST.y, NEEDLE_REST.r);
 
     ui = {
       h: root.querySelector('#fnH'), sub: root.querySelector('.fn-sub'), foot: root.querySelector('.fn-foot'),
       snowCv: root.querySelector('.fn-snow'), letter: root.querySelector('.fn-letter'), veil: root.querySelector('.fn-veil'), sheet: root.querySelector('.fn-sheet'),
-      baste, stitches, edge, knot, ring, hit, tail, needle, placeNeedle, NEEDLE_REST,
+      baste, stitches, edge, knot, ring, hit, tail, needle, placeNeedle, NEEDLE_REST, segs, mstars, glow,
       bridge: root.querySelector('.fn-bridge'), bcards: root.querySelector('.fn-bcards'), bdots: [...root.querySelectorAll('.fn-bdots li')],
       page: root.querySelector('.fn-page'), sky: root.querySelector('.fn-sky'),
     };
@@ -200,6 +226,9 @@
   let phase = '';
   function resetStar() {
     ui.stitches.forEach((st) => st.g.setAttribute('opacity', 0));
+    ui.segs.forEach((g) => { g.ln.setAttribute('x2', g.a[0].toFixed(1)); g.ln.setAttribute('y2', g.a[1].toFixed(1)); });
+    ui.mstars.forEach((m) => { m.halo.setAttribute('opacity', 0); m.g.classList.remove('is-lit'); });
+    ui.glow.setAttribute('opacity', 0); ui.glow.style.opacity = '';
     [ui.edge, ui.knot, ui.ring].forEach((n) => { n.setAttribute('opacity', 0); n.style.opacity = ''; });
     [ui.baste, ui.tail, ui.needle].forEach((n) => { n.style.opacity = ''; });
     ui.placeNeedle(ui.NEEDLE_REST.x, ui.NEEDLE_REST.y, ui.NEEDLE_REST.r);
@@ -237,9 +266,7 @@
       animate([ui.h, ui.sub, ui.foot], { opacity: [0, 1], translateY: [8, 0], duration: REDUCE ? 0 : 800, delay: (_, i) => i * 180, ease: 'outCubic' });
     };
     if (live) animate([ui.h, ui.sub, ui.foot], { opacity: 0, duration: REDUCE ? 0 : 400, ease: 'inQuad', onComplete: show }); else show();
-    animate(ui.knot, { opacity: [0, 1], scale: [.4, 1], duration: REDUCE ? 0 : 700, delay: REDUCE ? 0 : 500, ease: 'outBack(2)' });
     if (!REDUCE) {
-      knotPulse = animate(ui.knot, { scale: [1, 1.22, 1], duration: 1600, delay: 1200, loop: true, ease: 'inOutSine' });
       ringPulse = animate(ui.ring, { r: [6, 26], opacity: [.8, 0], duration: 1800, delay: 1200, loop: true, ease: 'outQuad' });
     }
   }
@@ -254,27 +281,43 @@
     animate([ui.h, ui.sub, ui.foot], { opacity: 0, duration: REDUCE ? 0 : 400, ease: 'inQuad' });
     animate(ui.ring, { opacity: 0, duration: 200 });
     const prog = { i: 0 }; let shown = 0, needleAng = null;
+    const steer = (x, y, deg) => {
+      if (needleAng === null) needleAng = deg;
+      let dA = ((deg - needleAng + 540) % 360) - 180; needleAng += dA * 0.12;
+      ui.placeNeedle(x, y, needleAng);
+    };
     const tl = createTimeline({ defaults: { ease: 'inOutSine' } });
-    tl.add(ui.tail, { opacity: 0, duration: REDUCE ? 0 : 500 }, 0)
-      .add(ui.knot, { scale: 1, duration: REDUCE ? 0 : 300 }, 0)
-      .add(prog, {
-        i: N, duration: REDUCE ? 0 : 6200, ease: 'inOutSine',
+    // 1) игла ведёт нить года от звезды к звезде: в каждой месяц вспыхивает, в тумане — тускло и быстрее
+    let at = REDUCE ? 0 : 200;
+    ui.segs.forEach((g, i) => {
+      const o = { t: 0 }, dur = REDUCE ? 0 : (g.fog ? 420 : 560);
+      const deg = Math.atan2(g.b[1] - g.a[1], g.b[0] - g.a[0]) * 180 / Math.PI - 90;
+      tl.add(o, { t: 1, duration: dur, ease: 'inOutSine', onUpdate: () => {
+        const x = g.a[0] + (g.b[0] - g.a[0]) * o.t, y = g.a[1] + (g.b[1] - g.a[1]) * o.t;
+        g.ln.setAttribute('x2', x.toFixed(1)); g.ln.setAttribute('y2', y.toFixed(1));
+        steer(x, y, deg);
+      } }, at);
+      const m = ui.mstars[i + 1];
+      if (m && !m.fog) { tl.add(m.halo, { opacity: [0, .8], r: [4, 12], duration: REDUCE ? 0 : 700, ease: 'outCubic' }, at + dur - 60); tl.call(() => m.g.classList.add('is-lit'), at + dur - 60); }
+      at += dur;
+    });
+    tl.add(ui.mstars[0].halo, { opacity: [0, .8], r: [4, 12], duration: REDUCE ? 0 : 700, ease: 'outCubic' }, REDUCE ? 0 : 150);
+    tl.call(() => ui.mstars[0].g.classList.add('is-lit'), REDUCE ? 0 : 150);
+    // 2) в центре игла вышивает звезду гладью
+    tl.add(prog, {
+        i: N, duration: REDUCE ? 0 : 4600, ease: 'inOutSine',
         onUpdate: () => {
           const k = Math.min(N, Math.floor(prog.i));
           for (; shown < k; shown++) st[shown].g.setAttribute('opacity', 1);
-          // 07.12: игла плавно ведёт по текущему стежку, без рывков от стежка к стежку; угол сглажен
           const l = st[Math.min(N - 1, k)], f = k >= N ? 1 : prog.i - k;
-          const x = l.x1 + (l.x2 - l.x1) * f, y = l.y1 + (l.y2 - l.y1) * f;
-          const target = Math.atan2(l.y2 - l.y1, l.x2 - l.x1) * 180 / Math.PI + 90;
-          if (needleAng === null) needleAng = target;
-          let dA = ((target - needleAng + 540) % 360) - 180;
-          needleAng += dA * 0.12;
-          ui.placeNeedle(x, y, needleAng);
+          steer(l.x1 + (l.x2 - l.x1) * f, l.y1 + (l.y2 - l.y1) * f, Math.atan2(l.y2 - l.y1, l.x2 - l.x1) * 180 / Math.PI + 90);
         },
-      }, REDUCE ? 0 : 250)
-      .add(ui.baste, { opacity: 0, duration: REDUCE ? 0 : 2400 }, REDUCE ? 0 : 900)
+      }, at + (REDUCE ? 0 : 150))
+      .add(ui.baste, { opacity: 0, duration: REDUCE ? 0 : 1600 }, at)
+      .add(ui.glow, { opacity: [0, 1], duration: REDUCE ? 0 : 2600, ease: 'outQuad' }, at + (REDUCE ? 0 : 1800))
       .add(ui.needle, { opacity: 0, duration: REDUCE ? 0 : 500 }, '-=150')
-      .add(ui.edge, { opacity: [0, .9], duration: REDUCE ? 0 : 900 }, '<<');
+      .add(ui.edge, { opacity: [0, .9], duration: REDUCE ? 0 : 900 }, '<<')
+      .add(ui.knot, { opacity: [0, 1], scale: [.4, 1], duration: REDUCE ? 0 : 600, ease: 'outBack(2)' }, '<<');
     sewing = tl;
     tl.then(() => {
       for (; shown < N; shown++) st[shown].g.setAttribute('opacity', 1);
@@ -285,7 +328,7 @@
   function showAfterText() {
     ui.h.textContent = 'С Новым годом, котёнок';
     ui.sub.textContent = 'Нить дошла до конца';
-    ui.foot.innerHTML = '<button class="fn-btn" type="button">Открыть письмо</button>';
+    ui.foot.innerHTML = '<p class="fn-cap fn-cap--c">Двенадцать месяцев — двенадцать звёзд. Нить прошла через каждую и&nbsp;пришла к&nbsp;тебе.</p><button class="fn-btn" type="button">Открыть письмо</button>';
     ui.foot.querySelector('.fn-btn').addEventListener('click', openLetter);
     if (window.FORK) window.FORK.attach(ui.foot, ui.letter); // скрытая глава (stops/fork.js): строка-намёк после письма
     animate([ui.h, ui.sub, ui.foot], { opacity: [0, 1], translateY: [10, 0], duration: REDUCE ? 0 : 900, delay: (_, i) => i * 220, ease: 'outCubic' });
