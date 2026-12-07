@@ -572,7 +572,8 @@
   // ---------- управление ----------
   // перед полётом игла (stops/guide.js) выходит из кнопки и протыкает Нижний Новгород
   let starting = false;
-  const begin = () => { if (starting || mode === 'travel') return; starting = true; (window.GUIDE ? window.GUIDE.sew() : Promise.resolve()).then(() => { starting = false; startTravel(); }); };
+  // 07.12: пока титул проявляется, невидимую кнопку не нажать: путь начинается только с экрана «1 077 км — Начать путь»
+  const begin = () => { if (starting || mode === 'travel' || +getComputedStyle(btnStart).opacity < 0.9 || document.getElementById('intro')) return; starting = true; (window.GUIDE ? window.GUIDE.sew() : Promise.resolve()).then(() => { starting = false; startTravel(); }); };
   btnStart.addEventListener('click', begin);
   btnOpen.addEventListener('click', () => {
     if (moving) return;   // карточка уже показывает следующую остановку, но нить ещё в пути
