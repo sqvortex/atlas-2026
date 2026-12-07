@@ -57,7 +57,8 @@
     };
   }
 
-  function chapter(el, sh) {
+  // 07.12: два экрана — туман (июль, август, счёт дней) и, на следующей точке, сентябрь: «привет» под туманом
+  const chapter = (part) => (el, sh) => {
     el.innerHTML = `
       <div class="fc-night" aria-hidden="true"></div>
       <div class="scene__pad fc-july"><div class="quote"><p class="datesep" style="margin-top:0">9 июля</p><div class="thread"></div></div></div>
@@ -95,6 +96,7 @@
     utils.set(julSeq, { opacity: 0 }); utils.set([after, walk, sepPad, hint, bq, night], { opacity: 0 });
     utils.set(disc.map((m) => m.el), { opacity: 0 });
 
+    if (part === 'sep') { julyPad.remove(); after.remove(); walk.remove(); sh.step(2); } else { sepPad.remove(); hint.remove(); }
     let fog, alive = true, idleT = 0, pulse = null;
     const later = (fn, ms) => K.later(() => alive && fn(), ms);
 
@@ -136,14 +138,12 @@
         later(() => { animate(hud, { opacity: 1, duration: 1200 }); step(); }, 13600);
         return;
       }
-      if (to === 80) { later(september, 900); return; }
+      if (to === 80) { later(() => { animate(hud, { opacity: 0, duration: K.REDUCE ? 0 : 1400, ease: 'inQuad' }); sh.showNext('К сентябрю'); }, 900); return; }
       later(step, 700);
     }
 
     // ---------- сентябрь: ночь под туманом, «привет», Лиза протирает ----------
     function september() {
-      sh.step(2);
-      animate(hud, { opacity: 0, duration: K.REDUCE ? 0 : 1200, ease: 'inQuad', onComplete: () => walk.remove() });
       // лист под туманом темнеет до ночи
       animate(night, { opacity: [0, 1], duration: K.REDUCE ? 0 : 2600, ease: 'inOutSine' });
       later(() => {
@@ -230,15 +230,21 @@
     return {
       enter() {
         sh.snow.set(0, true);
-        fog = Fog(el); fog.st.d = 0; fog.st.edge = 0;
-        july();
+        if (part === 'sep') {
+          sh.step(2); sh.root.classList.add('is-fog');
+          fog = Fog(el); fog.st.d = 1; fog.st.edge = 1;
+          later(september, 700);
+        } else {
+          fog = Fog(el); fog.st.d = 0; fog.st.edge = 0;
+          july();
+        }
       },
       leave() { alive = false; clearTimeout(idleT); if (pulse) pulse.pause(); fog && fog.stop(); },
     };
-  }
+  };
 
   window.STOP_PAGES[7] = { open(onClose) {
     const sh = K.Shell({ title: 'Июль — сентябрь 2026', steps: 3, onClose });
-    K.run(sh, [chapter]);
+    K.run(sh, [chapter('walk'), chapter('sep')]);
   } };
 })();
