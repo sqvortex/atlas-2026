@@ -291,6 +291,8 @@
       setTimeout(() => edge('left', false, 200), at(f1)); setTimeout(() => edge('right', false, 220), at(f2 * 0.9));
       await th.pullTo(Math.max(0, total - STUB), { dur: D(dur), ease: 'inOutSine' });
       th.commit(stubHost); th.clear();
+      // 07.12: кончик у прокола не остаётся висеть по центру — тихо тает
+      animate(stubHost, { opacity: [1, 0], duration: D(700), delay: D(150), ease: 'inQuad' });
     }
     lastKnot = hole ? hole.slice() : null;
     phase = 'idle'; finishUnwind();

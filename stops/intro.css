@@ -88,6 +88,3 @@
 .atlas-stamp { position: absolute; z-index: 6; pointer-events: none; filter: drop-shadow(0 1px 1.4px rgba(58, 46, 30, .25)); transform: rotate(4deg); }
 .atlas-stamp svg { width: 100%; height: 100%; overflow: visible; }
 #app.is-travel .atlas-stamp { opacity: 0 !important; transition: opacity .4s; }
-/* 07.12: после бантика нить не остаётся — ни строчки на письме, ни хвоста к «В путь» */
-.in-card::before { display: none; }
-#intro svg.in-tail { display: none; }
