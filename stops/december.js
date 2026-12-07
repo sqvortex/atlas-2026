@@ -112,9 +112,10 @@
     send.addEventListener('click', doSend);
     utils.set([...top, draft, kb], { opacity: 0 });
     return {
-      theme: 'night',
+      theme: 'day',
       enter() {
-        sh.root.classList.remove('on-photo'); sh.root.classList.add('is-night'); sh.snow.set(0.15, false);
+        // 07.12: первый экран снова светлый (16:07 — день), клавиатура тёмная; ночь начинается с огонька
+        sh.root.classList.remove('on-photo', 'is-night'); sh.snow.set(0.15, true);
         requestAnimationFrame(() => ghosts(el.querySelector('.dec__erased svg')));
         K.reveal([...top], 150, 220);
         animate([draft, kb], { opacity: [0, 1], translateY: [16, 0], duration: K.REDUCE ? 0 : 600, delay: stagger(150, { start: K.REDUCE ? 0 : 1000 }), ease: 'outCubic' });
@@ -481,7 +482,7 @@
   }
 
   function open(onClose) {
-    const sh = K.Shell({ title: 'Декабрь 2025', steps: 3, onClose, cls: 'is-night' });
+    const sh = K.Shell({ title: 'Декабрь 2025', steps: 3, onClose });
     K.run(sh, [typing, flame, night]);
   }
   window.STOP_PAGES[0] = { open };
