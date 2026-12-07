@@ -1,5 +1,5 @@
 /* Остановка 12 — Ноябрь: «Первая ночь на звонке» (время Лизы, UTC+3). Весь месяц ночной.
-   1) (коты убраны 07.12 по просьбе Владислава) — ноябрь начинается сразу со звонка;
+   1) 11–12.11 «я переезжаю к тебе» — «мы будем гулять» (вместо котов, 07.12);
    2) звонок 16.11: тап по экрану «снимает трубку», время бежит само до 05:33:11, экран темнеет — уснули;
    3) 17.11: скриншот звонка на 8 ч 2 мин полоской, под ним кружок с собачкой в пяльцах; голосовое ноября. */
 (() => {
@@ -9,18 +9,27 @@
   const W = window.NOV_WORDS;
   const D = (n) => (K.REDUCE ? 0 : n);
 
-  function cats(el, sh) {
-    el.innerHTML = `<div class="scene__pad"><div class="page nov1">
-      <p class="page__date">15 ноября 2026 · <b>03:28</b></p>
-      <figure class="print nov1__photo" style="--r:-2deg"><img src="media/nov/cats.jpg" alt="Два кота спят в обнимку в кресле"><figcaption>«Обормотики спят вместе»</figcaption></figure>
-    </div></div>`;
-    const parts = [el.querySelector('.page__date'), el.querySelector('.nov1__photo')];
-    utils.set(parts, { opacity: 0 });
-    return {
-      theme: 'night',
-      enter() { sh.root.classList.remove('on-photo'); sh.root.classList.add('is-night'); sh.snow.set(0.12, false); K.reveal(parts, 150, 300); sh.showNext(); },
-    };
-  }
+  // 11–12.11: «я переезжаю к тебе» — «мы будем гулять», её меню против его холодильника
+  const move = K.chatScene({ night: true, snow: 0.12, groups: () => [
+    { sep: '11 ноября', msgs: [
+      K.T('her', '17:56', 'Я все равно переезжаю к тебе'),
+      K.T('her', '17:56', 'Мне просто компык поставить'),
+      K.T('his', '17:57', 'Мы не будем играть в каспухтер если что'),
+      K.T('his', '17:57', 'Мы будем гулять'),
+      K.T('her', '18:00', 'Вообщем хочу на ужин ребра свиные барбекю'),
+      K.T('her', '18:00', 'Сделаешь?'),
+      K.T('his', '18:01', 'Я не рожден для готовки'),
+      K.T('his', '18:01', 'У меня в холодильнике десяток яиц и 4 пачки пельменей с чибупицами'),
+      K.T('her', '18:02', 'Хочу дранники еще'),
+      K.T('her', '18:03', 'А еще хочу чтобы ты подстрелил утку и сделал гуляшик'),
+      K.T('her', '18:03', 'И жульен хочу'),
+    ] },
+    { sep: '12 ноября', msgs: [
+      K.T('his', '16:26', 'И мне нужен шеф повар из нижнего Новгорода'),
+      K.T('his', '16:27', 'Который гуляет'),
+      K.T('his', '16:27', 'И смотрит красивый город Минск'),
+    ] },
+  ] });
 
   function call(el, sh) {
     el.innerHTML = `<div class="ncall">
@@ -132,7 +141,7 @@
   }
 
   window.STOP_PAGES[11] = { open(onClose) {
-    const sh = K.Shell({ title: 'Ноябрь 2026', steps: 2, onClose, cls: 'is-night' });
-    K.run(sh, [call, morning]);
+    const sh = K.Shell({ title: 'Ноябрь 2026', steps: 3, onClose, cls: 'is-night' });
+    K.run(sh, [move, call, morning]);
   } };
 })();
