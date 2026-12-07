@@ -86,3 +86,8 @@
 #fork .fn-letter { z-index: 7; }
 
 @media (prefers-reduced-motion: reduce) { #fork, #fork * { transition: none !important; } }
+/* 07.12: клубки вместо звёзд, вывод перед «Перечитать письмо» */
+.fk-ball__fill { fill: #F3E4E6; opacity: 0; }
+.fk-ball__wrap, .fk-ball__tail { fill: none; stroke: var(--thread); stroke-width: 1.7; stroke-linecap: round; }
+.fk-ball__tail { stroke-width: 2.2; }
+.fk-coda { max-width: 330px; margin: 0 22px 16px; text-align: center; font: italic 400 17px/1.4 var(--serif); color: var(--fg, var(--ink)); }

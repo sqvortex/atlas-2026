@@ -28,6 +28,8 @@
     const s1 = [K.slip('her', '11:20', ['Привет, можно заранее забронировать твое время?)', 'На 15 число', 'Ночь'])];
     const s2 = [K.slip('his', '11:22', ['Приветик', 'Ну вроде я свободен']), K.slip('her', '11:24', 'Ну просто, чтобы планы не делал)')];
     const s3 = [K.slip('her', '00:15', 'Лечу лечу')];
+    const cd = K.coda('Ты бронировала моё время заранее, чтобы я не строил планов. А я и не строил: все мои планы и так были про тебя.');
+    el.querySelector('.oct__night').appendChild(cd);
     s1.forEach((m) => el.querySelector('.oct__s1').appendChild(m.el));
     s2.forEach((m) => el.querySelector('.oct__s2').appendChild(m.el));
     s3.forEach((m) => el.querySelector('.oct__s3').appendChild(m.el));
@@ -46,6 +48,7 @@
       K.reveal(s2.map((m) => m.el), 500, 400);
       K.reveal([night], 1400, 0);
       K.later(() => { const pad = el.querySelector('.scene__pad'); K.glide(pad, pad.scrollHeight, 3200); }, 1800);
+      K.codaIn(cd, el.querySelector('.scene__pad'), 5600);
     }));
     anime.utils.set([top, page, night], { opacity: 0 });
     return {

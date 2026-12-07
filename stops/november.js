@@ -1,7 +1,7 @@
 /* Остановка 12 — Ноябрь: «Первая ночь на звонке» (время Лизы, UTC+3). Весь месяц ночной.
    1) 11–12.11 «я переезжаю к тебе» — «мы будем гулять» (вместо котов, 07.12);
    2) звонок 16.11: тап по экрану «снимает трубку», время бежит само до 05:33:11, экран темнеет — уснули;
-   3) 17.11: скриншот звонка на 8 ч 2 мин полоской, под ним кружок с собачкой в пяльцах; голосовое ноября. */
+   3) «А на следующую ночь — ещё дольше»: 17.11 скриншот звонка 8 ч 2 мин, кружок в пяльцах, голосовое; утро 18.11; итог. */
 (() => {
   'use strict';
   const { animate, utils, stagger } = anime;
@@ -10,7 +10,7 @@
   const D = (n) => (K.REDUCE ? 0 : n);
 
   // 11–12.11: «я переезжаю к тебе» — «мы будем гулять», её меню против его холодильника
-  const move = K.chatScene({ night: true, snow: 0.12, groups: () => [
+  const move = K.chatScene({ night: true, snow: 0.12, coda: 'А через несколько дней мы впервые уснули, не положив трубку.', groups: () => [
     { sep: '11 ноября', msgs: [
       K.T('her', '17:56', 'Я все равно переезжаю к тебе'),
       K.T('her', '17:56', 'Мне просто компык поставить'),
@@ -87,6 +87,7 @@
       return `<path class="hoop__st" d="M${p(a1)}A${r} ${r} 0 0 1 ${p(a2)}"/>`;
     }).join('');
     el.innerHTML = `<div class="scene__pad"><div class="page nov3">
+      <p class="page__cap nov3__lead">А на следующую ночь — ещё дольше.</p>
       <p class="page__date">17 ноября 2026</p>
       <figure class="nov3__shot"><img src="media/nov/call482.png" alt="Входящий звонок, 482 минуты 34 секунды"><svg class="nov3__x" viewBox="0 0 300 60" preserveAspectRatio="none" aria-hidden="true"><path d="M6 2l12 12M18 2L6 14M282 2l12 12M294 2l-12 12"/></svg></figure>
       <p class="page__cap">Звонок длиной 8 часов 2 минуты</p>
@@ -104,7 +105,12 @@
       </div>
       <p class="page__cap nov3__time">тап — видео со звуком</p>
       <div class="slips nov3__v"></div>
+      <div class="page__sec nov3__m"><p class="page__date">18 ноября, утро</p><div class="slips"></div></div>
     </div></div>`;
+    const mor = [K.slip('his', '03:50', 'Ну се, не могу уснуть без тебя'), K.slip('her', '12:23', 'А я седня проснулась рядом не было звонка с тобой, растроилась🙄')];
+    mor.forEach((m) => { el.querySelector('.nov3__m .slips').appendChild(m.el); m.el.style.opacity = 1; });
+    const cd = K.coda('Ноябрь — это когда мы перестали класть трубку. Тысяча километров, а засыпали рядом.');
+    el.querySelector('.nov3').appendChild(cd);
     const v = el.querySelector('video'), btn = el.querySelector('.hoop__btn'), pr = el.querySelector('.hoop__pr'), tEl = el.querySelector('.nov3__time');
     const voice = K.slip('his', '12:35', null, { src: 'media/nov/01', words: W['01'], dur: 9 });
     el.querySelector('.nov3__v').appendChild(voice.el); voice.el.style.opacity = 1;
@@ -122,18 +128,21 @@
     });
     voice.voice.audio.addEventListener('play', () => { if (!v.paused) v.pause(); });
     const shot = el.querySelector('.nov3__shot'), date = el.querySelector('.page__date'), cap = el.querySelectorAll('.page__cap')[0];
-    const hoop = el.querySelector('.hoop'), rest = [tEl, el.querySelector('.nov3__v')];
+    const hoop = el.querySelector('.hoop'), rest = [tEl, el.querySelector('.nov3__v'), el.querySelector('.nov3__m')], lead = el.querySelector('.nov3__lead');
     const sts = el.querySelectorAll('.hoop__st');
-    utils.set([date, shot, cap, hoop, ...rest], { opacity: 0 }); utils.set(sts, { opacity: 0 });
+    utils.set([lead, date, shot, cap, hoop, ...rest], { opacity: 0 }); utils.set(sts, { opacity: 0 });
     return {
       theme: 'night',
       enter() {
         sh.root.classList.remove('on-photo'); sh.root.classList.add('is-night'); sh.snow.set(0.1, false);
-        K.reveal([date, shot, cap], 150, 250);
+        K.reveal([lead, date, shot, cap], 150, 250);
         animate(hoop, { opacity: [0, 1], scale: [0.94, 1], duration: D(800), delay: D(800), ease: 'outCubic' });
         // край прошивается: стежки ложатся по кругу
         animate(sts, { opacity: [0, 1], duration: D(140), delay: stagger(D(30), { start: D(1300) }) });
-        K.reveal(rest, 2200, 0);
+        K.reveal(rest, 2200, 700);
+        // утро и итог ниже экрана: лист медленно доезжает до них
+        K.later(() => { const pad = el.querySelector('.scene__pad'); K.glide(pad, pad.scrollHeight, 6000); }, 5200);
+        K.codaIn(cd, null, 6400);
         sh.showNext();
       },
       leave() { v.pause(); cancelAnimationFrame(raf); K.stopAllVoices(); },

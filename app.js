@@ -18,7 +18,7 @@
     { month: 'Декабрь 2025', short: 'декабрь', name: 'Можно вернусь?', night: true },
     { month: 'Январь 2026', short: 'январь', name: 'Метель на остановке', photo: 'media/jan/stop.jpg' },
     { month: 'Февраль 2026', short: 'февраль', name: 'Безумно ценное время', night: true },
-    { month: 'Март 2026', short: 'март', name: 'Лёд с крыши', photo: 'media/mar/ice.jpg' },
+    { month: 'Март 2026', short: 'март', name: 'Каждый день вспоминал' },
     { month: 'Апрель 2026', short: 'апрель', name: 'Доброе утро в 7' },
     { month: 'Май 2026', short: 'май', name: 'Обнимаю одеяльце — подушку', night: true },
     { month: 'Июнь 2026', short: 'июнь', name: 'Дом в Майнкрафте', photo: 'media/jun/mc1.jpg' },

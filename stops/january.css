@@ -25,3 +25,11 @@
 .jw__veil { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(15, 23, 36, .72) 0%, rgba(15, 23, 36, .2) 42%, rgba(15, 23, 36, 0) 60%); pointer-events: none; }
 .jw__hint { position: absolute; z-index: 3; left: 0; right: 0; margin: 0 auto; width: max-content; bottom: calc(var(--safe-b) + 40px); padding: 11px 20px 12px; font: italic 400 17px/1 var(--serif); color: var(--ink); background: rgba(238, 242, 241, .92); border: 1px solid var(--ink); border-radius: 999px; white-space: nowrap; pointer-events: none; opacity: 0; }
 .jw .sheet { z-index: 5; }
+/* 07.12: его сообщение в метели — такой же карточкой, как её голосовые (тёмная, с двумя красными стежками) */
+.jm__msg { background: #1C2430; color: #EEF2F1; border: 1px solid #2C3644; border-radius: 0; }
+.jm__msg::before, .jm__msg::after { content: ""; position: absolute; top: -7px; width: 2.2px; height: 14px; border-radius: 2px; background: var(--thread); }
+.jm__msg::before { left: 16px; transform: rotate(-12deg); }
+.jm__msg::after { right: 16px; transform: rotate(12deg); }
+.jm__msg small { color: #B0B5B8; }
+.jm__msg p { font-style: italic; }
+.jm__msg i { color: #737A80; }

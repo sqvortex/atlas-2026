@@ -25,6 +25,8 @@
       </article>
       <div class="page__sec feb__morning"><p class="page__date">Утром</p><div class="slips"></div></div>
     </div></div>`;
+    const cd = K.coda('В ту ночь ты написала «я не хочу терять общение», а я ответил «никто никуда не пропадёт». Мы оба взялись за эту нить.');
+    el.querySelector('.feb').appendChild(cd);
     const voices = [K.slip('her', '02:54', null, V('01', 5)), K.slip('her', '04:04', null, V('02', 4))];
     voices.forEach((m) => el.querySelector('.feb__voices').appendChild(m.el));
     voices[0].voice.onEnd = () => voices[1].voice.play();
@@ -40,6 +42,7 @@
         // одно появление: верх, письмо, утро — три блока
         K.reveal([top, letter, sec], 150, 450);
         K.later(() => K.stitchUnder(el.querySelector('.feb__hl'), 0, 1500), 1500);
+        K.codaIn(cd, el.querySelector('.scene__pad'), 3600);
         sh.showNext();
       },
       leave() { K.stopAllVoices(); },

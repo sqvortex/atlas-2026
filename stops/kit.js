@@ -288,6 +288,7 @@
       const th = document.createElement('div'); th.className = 'thread'; box.appendChild(th);
       g.msgs.forEach((m) => { th.appendChild(m.el); seq.push(m.el); });
     });
+    const cd = c.coda ? coda(c.coda) : null; if (cd) box.appendChild(cd);
     utils.set(seq, { opacity: 0 });
     // больше трёх сообщений — проявляются вместе (см. reveal), потом лист медленно докручивается
     const many = seq.length > 3, gap = many ? 0 : (c.gap || 650);
@@ -305,6 +306,7 @@
         }, 200 + i * gap + 80));
         // много сообщений сразу: пауза на чтение верха, потом лист медленно едет вниз до последнего
         else later(() => glide(pad, pad.scrollHeight, Math.min(9000, Math.max(2000, (pad.scrollHeight - pad.clientHeight) * 14))), 3200);
+        if (cd) codaIn(cd, pad, many ? 3200 + Math.min(9000, Math.max(2000, (pad.scrollHeight - pad.clientHeight) * 14)) : 200 + seq.length * gap + 900);
         sh.showNext(c.next);
       },
       leave() { stopAllVoices(); },
@@ -322,5 +324,57 @@
     pad.addEventListener('pointerdown', stop, { once: true }); pad.addEventListener('wheel', stop, { once: true, passive: true });
     return a;
   }
-  window.StopKit = { glide, nextFx: null, slip, stitchUnder, haptic, Shell, voice, message, reveal, noiseCanvas, stopAllVoices, REDUCE, run, swap, T, TV, later, chatScene };
+  // ---------- итог месяца (07.12): короткая карточка с тёплыми словами в конце каждого месяца ----------
+  // coda(text) → элемент; показывать через codaIn(el, pad): проступает, стежки над ним прошиваются, лист доезжает
+  function coda(text, sub) {
+    const el = document.createElement('div'); el.className = 'coda';
+    el.innerHTML = `<svg class="coda__st" viewBox="0 0 120 8" aria-hidden="true">${Array.from({ length: 8 }, (_, i) => `<line x1="${4 + i * 15}" y1="4.4" x2="${13 + i * 15}" y2="4"/>`).join('')}</svg><p class="coda__t">${text}</p>${sub ? `<p class="coda__s">${sub}</p>` : ''}`;
+    el.style.opacity = 0;
+    return el;
+  }
+  function codaIn(el, pad, delay = 0) {
+    later(() => {
+      animate(el, { opacity: [0, 1], translateY: [12, 0], duration: REDUCE ? 0 : 1100, ease: 'outCubic' });
+      animate(el.querySelectorAll('.coda__st line'), { opacity: [0, 1], scaleX: [0, 1], duration: REDUCE ? 0 : 240, delay: stagger(REDUCE ? 0 : 90), ease: 'outQuad' });
+      if (pad) later(() => { const r = el.getBoundingClientRect(), pr = pad.getBoundingClientRect(), over = r.bottom + 24 - pr.bottom; if (over > 0) glide(pad, pad.scrollTop + over); }, 300);
+    }, delay);
+  }
+  // ---------- история месяца (07.12): начало → событие → итог; реплики карточками, она справа, он слева ----------
+  // c: { date, h, groups: [{ sep, msgs: [[who, time, lines], ...] }], coda, night }
+  const storyScene = (c) => (el, sh) => {
+    el.innerHTML = `<div class="scene__pad"><div class="page story">${c.date ? `<p class="page__date">${c.date}</p>` : ''}${c.h ? `<h2 class="page__h">${c.h}</h2>` : ''}</div></div>`;
+    const page = el.querySelector('.story'), seq = [...page.children];
+    c.groups.forEach((g) => {
+      if (g.sep) { const p = document.createElement('p'); p.className = 'datesep'; p.textContent = g.sep; page.appendChild(p); seq.push(p); }
+      if (g.cap) { const p = document.createElement('p'); p.className = 'page__cap story__cap'; p.innerHTML = g.cap; page.appendChild(p); seq.push(p); }
+      const box = document.createElement('div'); box.className = 'slips'; page.appendChild(box);
+      (g.msgs || []).forEach(([who, time, lines]) => { const m = slip(who, time, lines); box.appendChild(m.el); seq.push(m.el); });
+    });
+    const cd = c.coda ? coda(c.coda) : null; if (cd) page.appendChild(cd);
+    utils.set(seq, { opacity: 0 });
+    const timers = [];
+    return {
+      theme: c.night ? 'night' : 'day',
+      enter() {
+        if (c.night) sh.root.classList.add('is-night'); else sh.root.classList.remove('is-night');
+        sh.root.classList.remove('on-photo'); sh.snow.set(c.night ? 0.1 : 0, !c.night);
+        const pad = el.querySelector('.scene__pad');
+        // по одной: короткая пауза на чтение, длинным сообщениям — больше; лист медленно едет следом
+        let t = 200;
+        seq.forEach((n) => {
+          const len = (n.textContent || '').length;
+          timers.push(setTimeout(() => {
+            animate(n, { opacity: [0, 1], translateY: [10, 0], duration: REDUCE ? 0 : 700, ease: 'outCubic' });
+            const r = n.getBoundingClientRect(), pr = pad.getBoundingClientRect(), over = r.bottom + 16 - pr.bottom;
+            if (over > 0) glide(pad, pad.scrollTop + over);
+          }, REDUCE ? 0 : t));
+          t += n.classList.contains('slip') ? Math.min(2600, 700 + len * 22) : 380;
+        });
+        if (cd) codaIn(cd, pad, REDUCE ? 0 : t + 400);
+        timers.push(setTimeout(() => sh.showNext(c.next), REDUCE ? 0 : t + (cd ? 1400 : 0)));
+      },
+      leave() { timers.forEach(clearTimeout); stopAllVoices(); },
+    };
+  };
+  window.StopKit = { glide, nextFx: null, slip, stitchUnder, haptic, Shell, voice, message, reveal, noiseCanvas, stopAllVoices, REDUCE, run, swap, T, TV, later, chatScene, coda, codaIn, storyScene };
 })();

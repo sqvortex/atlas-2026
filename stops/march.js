@@ -1,43 +1,38 @@
-/* Остановка 4 — Март: «Лёд с крыши», 12 марта 2026 (время Лизы, UTC+3).
-   Одна страница: её фото льда, «Я силач 💪🏻» и его голосовые. */
+/* Остановка 4 — Март: «Каждый день вспоминал» (19–30 марта 2026, время Лизы, UTC+3). 07.12: вместо льда.
+   Одна страница-история: холодная неделя → примирение 26.03 → «важная, как ты» и «сидеть тухнуть без тебя» → итог. */
 (() => {
   'use strict';
   const K = window.StopKit, W = window.MAR_WORDS;
   const M = 'media/mar/';
   const V = (n, dur) => ({ src: M + n, words: W[n], dur });
 
-  function ice(el, sh) {
-    el.innerHTML = `<div class="scene__pad"><div class="page mar">
-      <p class="page__date">12 марта 2026 · <b>15:33</b></p>
-      <figure class="print mar__photo" style="--r:-1.6deg"><img src="${M}ice.jpg" alt="Глыбы льда, сброшенные с крыши"><figcaption>Твоё фото: вот столько льда ты сняла с крыши</figcaption></figure>
-      <div class="slips mar__a"></div>
-      <p class="mar__big"><span>Я силач 💪🏻</span></p>
-      <div class="slips mar__b"></div>
-    </div></div>`;
-    const a = [K.slip('her', '15:32', ['Мне надо с крыши весь лед снять', 'Чуть не убило']), K.slip('his', '15:34', null, V('01', 2.6))];
-    const b = [K.slip('his', '15:35', null, V('02', 2.2))];
-    a.forEach((m) => el.querySelector('.mar__a').appendChild(m.el));
-    b.forEach((m) => el.querySelector('.mar__b').appendChild(m.el));
-    [...a, ...b].forEach((m) => { m.el.style.opacity = 1; });
-    const photo = el.querySelector('.mar__photo'), rest = [el.querySelector('.mar__a'), el.querySelector('.mar__big'), el.querySelector('.mar__b')];
-    const date = el.querySelector('.page__date');
-    anime.utils.set([date, photo, ...rest], { opacity: 0 });
-    return {
-      theme: 'day',
-      enter() {
-        sh.root.classList.remove('on-photo', 'is-night'); sh.snow.set(0, true);
-        K.reveal([date, photo], 150, 300);
-        K.reveal(rest, 900, 0);
-        K.later(() => K.stitchUnder(el.querySelector('.mar__big span'), 0, 1000), 1700);
-        sh.showNext();
-      },
-      leave() { K.stopAllVoices(); },
-    };
-  }
+  // 07.12: вместо льда — холодная неделя и примирение 26.03, потом «важная, как ты» и «сидеть тухнуть без тебя»
+  const story = K.storyScene({
+    date: 'Март 2026', h: 'Каждый день вспоминал',
+    groups: [
+      { sep: '19 марта', msgs: [['her', '21:25', ['Раньше ты был более общительней и не спрашивал - что мне отвечать на это. Всегда поддерживал общение..']]] },
+      { sep: '26 марта', msgs: [
+        ['her', '12:27', ['А ты спокойно можешь забыть про меня на неделю']],
+        ['his', '12:28', ['Балбес если бы я тогда забыл, я бы не написал в пн про работу', 'Каждый день вспоминал', 'Но не было повода']],
+        ['his', '12:32', ['Ну прости блин', 'Я не специально']],
+        ['his', '12:35', ['Пошли сегодня с нами в мм']],
+        ['her', '12:36', ['Хорошо)', 'Ура меня позвали поиграть🥳']],
+      ] },
+      { sep: '30 марта', msgs: [
+        ['her', '17:11', ['Так какая роль?']],
+        ['his', '17:11', ['важная', 'как ты']],
+        ['his', '19:12', ['Я устал', 'Приходи быстрее']],
+        ['her', '19:13', ['От чего🥺']],
+        ['his', '19:13', ['Сидеть тухнуть без тебя']],
+        ['her', '19:14', ['Скора буду🤓', 'В 9🥸']],
+      ] },
+    ],
+    coda: 'После холодной недели оказалось, что мы оба скучали. Просто кому-то надо было позвать первым.',
+  });
 
   function open(onClose) {
     const sh = K.Shell({ title: 'Март 2026', steps: 1, onClose });
-    K.run(sh, [ice]);
+    K.run(sh, [story]);
   }
   window.STOP_PAGES[3] = { open };
 })();

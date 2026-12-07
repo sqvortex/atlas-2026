@@ -240,10 +240,10 @@
 .mar__b { margin-top: 18px; }
 
 /* --- апрель: коллаж и дневник --- */
-.apr__collage { position: relative; margin-top: 18px; height: 272px; }
+.apr__collage { position: relative; margin-top: 22px; height: 318px; }
 .apr__p1 { position: absolute; left: 0; top: 0; width: 52%; }
 .apr__p2 { position: absolute; right: 0; top: 96px; width: 60%; }
-.apr__diary { position: relative; margin-top: 24px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 14px; align-items: start; }
+.apr__diary { position: relative; margin-top: 44px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 14px; align-items: start; }
 .apr__rows { list-style: none; position: relative; padding: 4px 0 4px 14px; border-left: 1px solid var(--thread); background: repeating-linear-gradient(180deg, transparent 0 21px, var(--ink-4) 21px 22px); }
 .apr__rows li { position: relative; height: 22px; font: italic 400 13px/22px var(--serif); color: var(--ink-2); white-space: nowrap; }
 .apr__rows li:nth-child(3n) { padding-left: 6px; }
@@ -328,3 +328,30 @@
 .hoop__hit { position: absolute; inset: 0; border-radius: 50%; }
 .nov3__time { text-align: center; }
 .nov3__v { margin-top: 22px; }
+.bq-cap small { display: block; margin-top: 8px; font-size: 15px; color: var(--ink-2); }
+/* 07.12: одна подача сообщений во всех месяцах — на ночных листах и его письма, и её реплики на одинаковых тёмных карточках */
+.stop.is-night .paper { background: var(--slip); color: var(--ink); border-color: var(--slip-edge); }
+.stop.is-night .paper__head { color: var(--ink-2); }
+/* 07.12: итог месяца — короткие тёплые слова под строчкой красных стежков */
+.coda { margin: 44px auto 8px; max-width: 32ch; text-align: center; }
+.coda__st { display: block; width: 120px; height: 8px; margin: 0 auto 16px; overflow: visible; }
+.coda__st line { stroke: var(--thread); stroke-width: 2; stroke-linecap: round; transform-box: fill-box; transform-origin: left center; }
+.coda__t { font: italic 400 21px/1.4 var(--serif); color: var(--ink); text-wrap: balance; }
+.coda__s { margin-top: 10px; font: 400 12px/1.4 var(--sans); letter-spacing: .04em; color: var(--ink-2); }
+.story__cap { text-align: center; margin: 20px 0 6px; }
+/* 07.12: реплики переписки (сентябрь, ноябрь, декабрь и др.) — такими же карточками, как во всех месяцах */
+.stop .msg { position: relative; max-width: 86%; padding: 13px 16px 12px; background: var(--slip); border: 1px solid var(--slip-edge); box-shadow: 0 12px 24px -18px rgba(8, 12, 20, .8); text-align: left; }
+.stop .msg::before, .stop .msg::after { content: ""; position: absolute; top: -7px; width: 2.2px; height: 14px; border-radius: 2px; background: var(--thread); box-shadow: .5px 1px 0 rgba(0, 0, 0, .18); }
+.stop .msg::before { left: 16px; transform: rotate(-12deg); }
+.stop .msg::after { right: 16px; transform: rotate(12deg); }
+.stop .msg .msg__who { font: 500 10.5px/1 var(--sans); letter-spacing: .07em; text-transform: uppercase; margin-bottom: 7px; }
+.stop .msg.her .voice { flex-direction: row; text-align: left; }
+.stop .thread { gap: 22px; }
+.stop .fc-hello { background: none; border-color: transparent; box-shadow: none; }
+.stop .fc-hello::before, .stop .fc-hello::after { display: none; }
+/* исключения: в декабре реплики лежат на нити, в январской метели — уже внутри своей карточки */
+.stop .dec3__msgs .msg, .stop .sheet .msg { padding: 0; background: none; border: 0; box-shadow: none; }
+.stop .dec3__msgs .msg::before, .stop .dec3__msgs .msg::after, .stop .sheet .msg::before, .stop .sheet .msg::after { display: none; }
+.stop .dec3__msgs .msg.her { text-align: right; }
+.stop .sheet .msg.her { text-align: right; }
+.stop .sheet .msg.her .voice { flex-direction: row-reverse; text-align: right; }

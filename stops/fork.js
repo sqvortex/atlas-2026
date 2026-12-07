@@ -55,13 +55,19 @@
     hintObs.observe(letter, { attributes: true, attributeFilter: ['class'] });
   }
 
+  // 07.12: строка и поле не выпрыгивают — блок плавно раскрывается по высоте, остальное съезжает мягко
+  function grow(box) {
+    const h = box.offsetHeight; if (!h || REDUCE) return;
+    box.style.overflow = 'hidden'; box.style.height = '0px';
+    animate(box, { height: [0, h], duration: 1100, ease: 'inOutSine', onComplete: () => { box.style.height = ''; box.style.overflow = ''; } });
+  }
   function buildHint(foot) {
     if (foot.querySelector('.fk-hint')) return;
     const box = document.createElement('div');
     box.className = 'fk-hint';
     if (remembered()) {
       box.innerHTML = '<p class="fk-hint-line">Это ещё не конец пути</p><button class="fn-btn fk-again" type="button">Следующая глава</button>';
-      foot.appendChild(box);
+      foot.appendChild(box); grow(box);
       box.querySelector('.fk-again').addEventListener('click', () => open());
       animate(box.children, { opacity: [0, 1], translateY: [8, 0], duration: D(900), delay: stagger(D(200)), ease: 'outCubic' });
       return;
@@ -74,7 +80,7 @@
         <input class="fk-input" type="text" aria-label="Слово для следующей главы" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" maxlength="16">
       </div>
       <p class="fk-msg" aria-live="polite"></p>`;
-    foot.appendChild(box);
+    foot.appendChild(box); grow(box);
     const line = box.querySelector('.fk-hint-line'), seal = box.querySelector('.fk-seal'), word = box.querySelector('.fk-word');
     const caret = box.querySelector('.fk-caret'), seam = box.querySelector('.fk-seam'), input = box.querySelector('.fk-input'), msg = box.querySelector('.fk-msg');
 
@@ -164,7 +170,7 @@
 
   const STOPS = [
     ['Декабрь 2025', 'Можно вернусь?'], ['Январь 2026', 'Метель на остановке'], ['Февраль 2026', 'Безумно ценное время'],
-    ['Март 2026', 'Лёд с крыши'], ['Апрель 2026', 'Доброе утро в 7'], ['Май 2026', 'Обнимаю одеяльце — подушку'],
+    ['Март 2026', 'Каждый день вспоминал'], ['Апрель 2026', 'Доброе утро в 7'], ['Май 2026', 'Обнимаю одеяльце — подушку'],
     ['Июнь 2026', 'Дом в Майнкрафте'], ['Июль 2026', 'Туман сгущается'], ['Август 2026', 'Туман стоит'],
     ['Сентябрь 2026', 'Туман рассеивается'], ['Октябрь 2026', 'Можно забронировать твоё время?'], ['Ноябрь 2026', 'Первая ночь на звонке'],
   ];
@@ -398,76 +404,45 @@
   let swayRaf = 0;
   function swayLoop(t) { st.t = t; if (st.tail > 0.001) drawThread(); swayRaf = requestAnimationFrame(swayLoop); }
 
-  // ---------- две звезды над городами ----------
+  // ---------- два клубка над городами (07.12: вместо звёзд) ----------
+  // каждая нить сматывается в свой клубок: один у Нижнего Новгорода, другой у Минска
   let starsBuilt = null;
   function buildStars() {
     const sky = ui.sky; sky.innerHTML = '';
-    // фоновые звёзды, постоянный рисунок
-    const sd = el('defs', {}, sky), gl = el('radialGradient', { id: 'fkGlow' }, sd);
-    el('stop', { offset: 0, 'stop-color': '#E0566C', 'stop-opacity': .34 }, gl);
-    el('stop', { offset: 1, 'stop-color': '#E0566C', 'stop-opacity': 0 }, gl);
-    const bg = el('g', { class: 'fk-bgstars' }, sky);
-    let s = 1301; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-    for (let i = 0; i < 140; i++) { const m = rnd(); el('circle', { cx: (rnd() * 100).toFixed(2) + '%', cy: (rnd() * 78).toFixed(2) + '%', r: m > .96 ? 1.5 : m > .8 ? 1 : .6, opacity: m > .6 ? .75 : .4 }, bg); }
-    const mk = (seedRot) => {
-      const g = el('g', { class: 'fk-star' }, sky), inner = el('g', {}, g);
-      const C = { x: 0, y: 0 }, Wd = 14;
-      const rays = []; for (let k = 0; k < 8; k++) rays.push({ a: k * Math.PI / 4 - Math.PI / 2 + seedRot, L: k % 2 ? 40 : (k === 0 || k === 4 ? 118 : 92), w: k % 2 ? Wd * .75 : Wd });
-      const pts = []; rays.forEach((r) => { const aL = r.a - Math.PI / 8; pts.push([C.x + Math.cos(aL) * r.w, C.y + Math.sin(aL) * r.w], [C.x + Math.cos(r.a) * r.L, C.y + Math.sin(r.a) * r.L]); });
-      const starD = 'M' + pts.map((p) => p.map((v) => v.toFixed(2)).join(' ')).join('L') + 'Z';
-      const halo = el('circle', { r: 120, fill: 'url(#fkGlow)', opacity: 0 }, inner);
-      const baste = el('path', { d: starD, class: 'fk-baste', opacity: 0 }, inner);
-      const satin = el('g', { class: 'fk-satin' }, inner), stitches = [];
-      rays.forEach((r) => {
-        const tip = [C.x + Math.cos(r.a) * r.L, C.y + Math.sin(r.a) * r.L];
-        [-1, 1].forEach((side) => {
-          const aS = r.a + side * Math.PI / 8, b = [C.x + Math.cos(aS) * r.w, C.y + Math.sin(aS) * r.w], n = Math.round(r.L / 3.4);
-          for (let i = 0; i < n; i++) {
-            const t = i / n, t2 = Math.min(1, t + .1);
-            stitches.push(el('line', { x1: (C.x + (tip[0] - C.x) * t2).toFixed(2), y1: (C.y + (tip[1] - C.y) * t2).toFixed(2), x2: (b[0] + (tip[0] - b[0]) * t).toFixed(2), y2: (b[1] + (tip[1] - b[1]) * t).toFixed(2), stroke: side < 0 ? '#D2384F' : '#9A1E35', opacity: 0 }, satin));
-          }
-        });
+    const R = 26;
+    const mk = (seed) => {
+      const g = el('g', { class: 'fk-ball' }, sky);
+      const strokes = [];
+      const add = (d, cls, rot) => { const pth = el('path', { d, class: cls, pathLength: 1, transform: rot ? `rotate(${rot})` : '' }, g); pth.style.strokeDasharray = '1 1'; pth.style.strokeDashoffset = 1; strokes.push(pth); return pth; };
+      // хвостик нити свисает к городу
+      add(`M0 ${R} C ${-6 + seed * 10} ${R + 18} ${8 - seed * 14} ${R + 30} 0 ${R + 44}`, 'fk-ball__tail');
+      // клубок: контур и витки вокруг него в разные стороны
+      el('circle', { r: R, class: 'fk-ball__fill' }, g);
+      add(`M${-R} 0 A ${R} ${R} 0 1 0 ${R} 0 A ${R} ${R} 0 1 0 ${-R} 0`, 'fk-ball__wrap');
+      [[R * 0.42, 18 + seed * 20], [R * 0.6, 72 - seed * 15], [R * 0.3, 128 + seed * 12], [R * 0.75, 160 - seed * 30], [R * 0.5, 40 + seed * 40]].forEach(([ry, rot]) => {
+        add(`M${-R + 1} 0 A ${R - 1} ${ry} 0 1 0 ${R - 1} 0 A ${R - 1} ${ry} 0 1 0 ${-R + 1} 0`, 'fk-ball__wrap', rot);
       });
-      const edge = el('path', { d: starD, class: 'fk-edge', opacity: 0 }, inner);
-      const needle = el('g', { opacity: 0 }, inner);
-      el('path', { class: 'fn-needle-body', d: 'M 0 0 L 2.6 -16 L 2.4 -92 L -2.4 -92 L -2.6 -16 Z' }, needle);
-      el('ellipse', { class: 'fn-needle-eye', cx: 0, cy: -84, rx: 1.1, ry: 4.2 }, needle);
-      return { g, halo, baste, stitches, edge, needle };
+      return { g, strokes };
     };
-    starsBuilt = { bg, list: [mk(0), mk(Math.PI / 8 * 0.18)] };
+    starsBuilt = { list: [mk(0), mk(1)] };
     placeStars();
     return starsBuilt;
   }
   function placeStars() {
     if (!starsBuilt) return;
-    const size = clamp(Math.min(W, H) * 0.12, 40, 70) / 118;
+    const size = clamp(Math.min(W, H) * 0.0024, 0.8, 1.35);
     ui.ends.forEach((o, i) => {
       const [sx, sy] = toScreen(o.e[0], o.e[1]);
-      starsBuilt.list[i].g.setAttribute('transform', `translate(${sx.toFixed(1)} ${(sy - size * 118 - (o.west ? 22 : 64)).toFixed(1)}) scale(${size.toFixed(4)})`);
+      starsBuilt.list[i].g.setAttribute('transform', `translate(${sx.toFixed(1)} ${(sy - 70 * size - (o.west ? 22 : 64)).toFixed(1)}) scale(${size.toFixed(3)})`);
     });
   }
   function sewStars() {
     const S = buildStars();
-    animate(S.bg, { opacity: [0, 1], duration: D(2400), ease: 'inOutSine' });
-    const list = S.list, prog = { p: 0 }, shown = [0, 0];
-    list.forEach((s) => { animate(s.baste, { opacity: [0, .8], duration: D(700) }); animate(s.needle, { opacity: [0, 1], duration: D(400), delay: D(300) }); });
-    return play(prog, {
-      p: 1, duration: D(4200), delay: D(700), ease: 'inOutQuad',
-      onUpdate: () => list.forEach((s, j) => {
-        const N = s.stitches.length, k = Math.min(N, Math.floor(prog.p * N));
-        for (; shown[j] < k; shown[j]++) s.stitches[shown[j]].setAttribute('opacity', 1);
-        const l = s.stitches[Math.max(0, k - 1)];
-        s.needle.setAttribute('transform', `translate(${l.getAttribute('x2')} ${l.getAttribute('y2')}) rotate(${j ? -28 : 32})`);
-      }),
-    }).then(() => {
-      list.forEach((s, j) => {
-        for (; shown[j] < s.stitches.length; shown[j]++) s.stitches[shown[j]].setAttribute('opacity', 1);
-        animate(s.needle, { opacity: 0, duration: D(500) });
-        animate(s.baste, { opacity: 0, duration: D(900) });
-        animate(s.edge, { opacity: [0, .7], duration: D(900) });
-        animate(s.halo, { opacity: [0, 1], duration: D(2200), ease: 'outSine' });
-      });
-    });
+    // хвостик появляется первым, потом нить виток за витком наматывается в клубок
+    return Promise.all(S.list.map((b) => {
+      animate(b.g.querySelector('.fk-ball__fill'), { opacity: [0, 1], duration: D(2600), delay: D(900), ease: 'inOutSine' });
+      return play(b.strokes, { strokeDashoffset: [1, 0], duration: D(1100), delay: stagger(D(520)), ease: 'inOutSine' });
+    }));
   }
 
   // ---------- письмо ----------
@@ -493,7 +468,7 @@
     st.eL = st.eR = ui.TOTAL; st.tail = 0; st.spread = 0;
     utils.set(ui.dark, { opacity: 0 }); utils.set(ui.night, { opacity: 0 });
     utils.set([ui.caption, ui.foot, ui.close], { opacity: 0 }); ui.close.style.pointerEvents = 'none';
-    utils.set(ui.chars, { opacity: 0, translateY: 14 }); utils.set(ui.stopsG, { opacity: 1 }); ui.foot.innerHTML = '';
+    utils.set(ui.chars, { opacity: 0, translateY: 14 }); utils.set(ui.title, { opacity: 1, translateY: 0 }); utils.set(ui.stopsG, { opacity: 1 }); ui.foot.innerHTML = '';
     ui.sky.innerHTML = ''; starsBuilt = null;
     ui.letter.classList.remove('is-open'); ui.letter.setAttribute('aria-hidden', 'true'); ui.sheet.style.transform = ''; ui.veil.style.opacity = 0;
     layout(); Object.assign(cam, camAtLen(0)); applyCam();
@@ -525,14 +500,18 @@
     let len = 0;
     for (let i = 0; i < STOPS.length; i++) {
       const to = ui.stopLen[i], o = { l: len };
-      await play(o, { l: to, duration: D(i === 0 ? 900 : 620), ease: 'inOutSine', onUpdate: () => { Object.assign(cam, camAtLen(o.l)); applyCam(); } });
+      await play(o, { l: to, duration: D(i === 0 ? 1200 : FOG(i) ? 1900 : 1100), ease: 'inOutSine', onUpdate: () => { Object.assign(cam, camAtLen(o.l)); applyCam(); } });
       if (!alive()) return;
       len = to; setCaption(i); pulse(i);
-      await wait(D(i === STOPS.length - 1 ? 900 : 260));
+      await wait(D(i === STOPS.length - 1 ? 1200 : FOG(i) ? 900 : 520));
     }
     animate(ui.caption, { opacity: 0, duration: D(500) });
+    await wait(D(600));
     // 3. середина пути: нить расплетается на две, и каждая уходит к своему городу
-    const mid = ui.TOTAL / 2, pm = ui.probe.getPointAtLength(mid);
+    // 07.12: развилка в декабре 2026, сразу после ноября — дальше каждая нить уходит к своему городу
+    const last = ui.stopLen[STOPS.length - 1], mid = last + (ui.TOTAL - last) * 0.45, pm = ui.probe.getPointAtLength(mid);
+    ui.month.textContent = 'Декабрь 2026'; ui.name.textContent = 'Развилка';
+    animate(ui.caption, { opacity: [0, 1], duration: D(800), delay: D(700) });
     await flyTo({ x: pm.x, y: pm.y + (H * 0.08) / (frame.s * 2.4), s: frame.s * 2.4 }, 1900);
     if (!alive()) return;
     st.eL = st.eR = mid;
@@ -544,13 +523,14 @@
     const o2 = { eL: st.eL, eR: st.eR };
     const from = { ...cam };
     const pull = { k: 0 };
-    animate(pull, { k: 1, duration: D(4200), ease: 'inOutSine', onUpdate: () => {
+    animate(pull, { k: 1, duration: D(6600), ease: 'inOutSine', onUpdate: () => {
       const ls0 = Math.log(from.s), ls1 = Math.log(frame.s), s = Math.exp(ls0 + (ls1 - ls0) * pull.k);
       const w = (1 / from.s - 1 / s) / ((1 / from.s - 1 / frame.s) || 1);
       cam.s = s; cam.x = from.x + (frame.x - from.x) * w; cam.y = from.y + (frame.y - from.y) * w; applyCam();
     } });
-    animate(ui.stopsG, { opacity: [1, 0.3], duration: D(4400), ease: 'inOutSine' });
-    await play(o2, { eL: 0, eR: ui.TOTAL, duration: D(4400), ease: 'inOutQuad', onUpdate: () => { st.eL = o2.eL; st.eR = o2.eR; drawThread(); } });
+    animate(ui.stopsG, { opacity: [1, 0.3], duration: D(7000), ease: 'inOutSine' });
+    animate(ui.caption, { opacity: 0, duration: D(900) });
+    await play(o2, { eL: 0, eR: ui.TOTAL, duration: D(7000), ease: 'inOutQuad', onUpdate: () => { st.eL = o2.eL; st.eR = o2.eR; drawThread(); } });
     if (!alive()) return;
     // 4. надпись «Развилка»
     await play(ui.chars, { opacity: [0, 1], translateY: [14, 0], duration: D(900), delay: stagger(D(90)), ease: 'outCubic' });
@@ -560,18 +540,20 @@
     // 5. письмо
     await openLetter();
     if (!alive()) return;
-    // 6. ночь и две звезды, каждая над своим городом
+    // 6. сумерки, и каждая нить сматывается в клубок над своим городом
     root.classList.add('is-night');
-    animate(ui.night, { opacity: [0, .86], duration: D(2200), ease: 'inOutSine' });
+    animate(ui.night, { opacity: [0, .72], duration: D(2600), ease: 'inOutSine' });
     const ot = { tail: 1 };
     animate(ot, { tail: 0, duration: D(1600), delay: D(1400), ease: 'inQuad', onUpdate: () => { st.tail = ot.tail; drawThread(); } });
     await wait(D(1200));
     if (!alive()) return;
     await sewStars();
     if (!alive()) return;
-    ui.foot.innerHTML = '<button class="fn-btn" type="button">Перечитать письмо</button>';
+    ui.foot.innerHTML = '<p class="fk-coda">Нить не порвалась. Она смоталась в&nbsp;два клубка: один у&nbsp;тебя, другой у&nbsp;меня. Всё, что было за&nbsp;этот год, в&nbsp;них и&nbsp;останется.</p><button class="fn-btn" type="button">Перечитать письмо</button>';
     ui.foot.querySelector('.fn-btn').addEventListener('click', () => openLetter());
-    animate(ui.foot, { opacity: [0, 1], translateY: [8, 0], duration: D(800), ease: 'outCubic' });
+    // надпись «Развилка» уступает место выводу, чтобы они не наезжали друг на друга
+    animate(ui.title, { opacity: 0, translateY: -10, duration: D(700), ease: 'inQuad' });
+    animate(ui.foot, { opacity: [0, 1], translateY: [8, 0], duration: D(800), delay: D(400), ease: 'outCubic' });
   }
 
   function open() {

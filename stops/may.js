@@ -1,7 +1,6 @@
 /* Остановка 6 — Май (время Лизы UTC+3). Ночной лист.
-   1) Опорные реплики крупно, одна за другой: признание 06.05, «Не пропадем…», «Или я🫣» (07.05).
-   2) 20 мая, день рождения: две завязанные коробочки (по макету, вариант Б): вторая сама вздрагивает,
-      если подержать её ~0,8 с — дрожит сильнее, бант развязывается, крышка открывается, появляется строчка. */
+   1) Опорные реплики перепиской (она справа, он слева): признание 06.05, «Не пропадем…», «Или я🫣» (07.05).
+   2) 20 мая, день рождения: две завязанные коробочки «твои подарочки»: большая пульсирует, маленькая вибрирует (07.12). */
 (() => {
   'use strict';
   const { animate, createTimeline, stagger, utils } = anime;
@@ -9,42 +8,44 @@
   const K = window.StopKit;
   const D = (n) => (K.REDUCE ? 0 : n);
 
-  // ---------- 1. ночь: опорные реплики ----------
+  // ---------- 1. ночь: опорные реплики, как переписка (07.12): она справа, он слева ----------
   function night(el, sh) {
     el.innerHTML = `<div class="scene__pad"><div class="page may">
-      <section class="may__q may__q1">
-        <p class="page__date">6 мая 2026 · <b>00:32</b> · Лиза</p>
-        <p class="may__t may__t--long">Не ну правда) на&nbsp;столько комфортик мне с&nbsp;тобой, что когда мы расходимся спать, у&nbsp;меня включается воображение иногда, что <span class="may__hl">я тебя обнимаю (подушку)</span>. Желание сильное какое то прям🥺</p>
-      </section>
-      <section class="may__q may__q2">
-        <p class="page__date">6 мая · <b>00:41</b> · Владислав</p>
-        <p class="may__t">Не пропадем, не я, не ты</p>
-      </section>
-      <section class="may__q may__q3">
-        <p class="page__date">7 мая · <b>03:42</b> · Владислав</p>
-        <p class="may__pre">И если все хорошо будет, полечу за&nbsp;5к&nbsp;км встретится с&nbsp;тобой</p>
-        <p class="page__date may__d3">03:43 · Лиза</p>
-        <p class="may__t may__t--big">Или я🫣</p>
-      </section>
+      <p class="page__date">Май 2026</p>
+      <p class="datesep" style="margin-top:14px">6 мая</p><div class="slips may__s1"></div>
+      <p class="datesep">7 мая</p><div class="slips may__s2"></div>
     </div></div>`;
-    const qs = [...el.querySelectorAll('.may__q')];
-    utils.set(qs, { opacity: 0 });
+    const m1 = [
+      K.slip('her', '00:32', ['Не ну правда) на столько комфортик мне с тобой, что когда мы расходимся спать, у меня включается воображение иногда, что я тебя обнимаю (подушку). Желание сильное какое то прям🥺']),
+      K.slip('his', '00:41', ['Не пропадем, не я, не ты']),
+    ];
+    const m2 = [
+      K.slip('his', '03:42', ['И если все хорошо будет, полечу за 5к км встретится с тобой']),
+      K.slip('her', '03:43', ['Или я🫣']),
+    ];
+    m1.forEach((m) => el.querySelector('.may__s1').appendChild(m.el));
+    m2.forEach((m) => el.querySelector('.may__s2').appendChild(m.el));
+    // в её первом сообщении прошиваем «я тебя обнимаю (подушку)»
+    const t0 = m1[0].el.querySelector('.slip__text');
+    t0.innerHTML = t0.textContent.replace('я тебя обнимаю (подушку)', '<span class="may__hl">я тебя обнимаю (подушку)</span>');
+    const seps = [...el.querySelectorAll('.page__date, .datesep')];
+    const seq = [seps[0], seps[1], m1[0].el, m1[1].el, seps[2], m2[0].el, m2[1].el];
+    utils.set(seq, { opacity: 0 });
     const timers = [];
     return {
       theme: 'night',
       enter() {
         sh.root.classList.remove('on-photo'); sh.root.classList.add('is-night'); sh.snow.set(0.1, false);
         const pad = el.querySelector('.scene__pad');
-        // одна за другой: каждая следующая проступает после паузы на чтение, прошлые чуть гаснут
-        const show = (i) => {
-          if (i > 0) animate(qs[i - 1], { opacity: 0.42, duration: D(700), ease: 'inOutSine' });
-          animate(qs[i], { opacity: [0, 1], translateY: [12, 0], duration: D(900), ease: 'outCubic' });
-          const r = qs[i].getBoundingClientRect(), pr = pad.getBoundingClientRect();
-          if (r.bottom > pr.bottom - 10) pad.scrollTo({ top: pad.scrollTop + (r.bottom - pr.bottom) + 30, behavior: K.REDUCE ? 'auto' : 'smooth' });
-          if (i === 0) timers.push(setTimeout(() => K.stitchUnder(el.querySelector('.may__hl'), 0, 1300), D(1300)));
-        };
-        [0, 4200, 7400].forEach((t, i) => timers.push(setTimeout(() => show(i), D(200 + t))));
-        timers.push(setTimeout(() => sh.showNext(), D(8800)));
+        // одна за другой, с паузой на чтение; лист плавно докручивается до нового сообщения
+        const at = [0, 150, 400, 4600, 7200, 7500, 9600];
+        seq.forEach((n, i) => timers.push(setTimeout(() => {
+          animate(n, { opacity: [0, 1], translateY: [10, 0], duration: D(800), ease: 'outCubic' });
+          const r = n.getBoundingClientRect(), pr = pad.getBoundingClientRect(), over = r.bottom + 16 - pr.bottom;
+          if (over > 0) K.glide(pad, pad.scrollTop + over);
+          if (n === m1[0].el) timers.push(setTimeout(() => K.stitchUnder(el.querySelector('.may__hl'), 0, 1300), D(1400)));
+        }, D(200 + at[i]))));
+        timers.push(setTimeout(() => sh.showNext(), D(10800)));
       },
       leave() { timers.forEach(clearTimeout); },
     };
@@ -81,27 +82,22 @@
   function birthday(el, sh) {
     const A = box('b1', 34, 318, 128, 112), B = box('b2', 238, 352, 88, 76);
     const link = `M${A.bx + 19} ${A.by + 24}C${A.bx + 40} ${A.by + 120} ${B.x - 70} ${B.y + 130} ${B.x - 30} ${B.y + 96}S${B.x + 10} ${B.y + 60} ${B.x} ${B.y + B.h / 2}`;
-    const rcx = B.x + B.w / 2 + B.d / 2, rcy = B.y + 20;
     el.innerHTML = `<div class="bday">
       <svg viewBox="0 0 393 600" aria-label="Две коробочки, перевязанные красной нитью">
         <path class="th link" d="${link}" opacity=".9"/>
         ${A.svg}${B.svg}
-        <circle class="bday__ring" cx="${rcx}" cy="${rcy}" r="78" transform="rotate(-90 ${rcx} ${rcy})"/>
-        <rect class="bday__hit" x="${B.x - 30}" y="${B.y - 70}" width="${B.w + 70}" height="${B.h + 90}" fill="transparent"/>
       </svg>
       <p class="bday__date">20 мая</p>
       <p class="bday__line"></p>
       <p class="bday__cap"></p>
-      <p class="bday__hint">подержи вторую</p>
     </div>`;
     const s = el, svgEl = el.querySelector('svg');
     const split = (node, txt) => { node.innerHTML = txt.split(' ').map((w) => `<i class="w">${[...w].map((c) => `<span>${c}</span>`).join('')}</i>`).join(' '); return node.querySelectorAll('span'); };
     const draw0 = (els) => { const d = asvg.createDrawable(els); animate(d, { draw: '0 0', duration: 0 }); return d; };
     const live = [], timers = [];
     const keep = (a) => (live.push(a), a);
-    const shake = (sel, amp = 1) => keep(animate(sel, { rotate: [0, -3 * amp, 2.6 * amp, -2 * amp, 1.4 * amp, -0.6 * amp, 0], x: [0, -1.6 * amp, 1.4 * amp, -1 * amp, 0.6 * amp, 0], duration: D(560), ease: 'linear', transformOrigin: '50% 100%', transformBox: 'fill-box' }));
     const $ = (q) => svgEl.querySelector(q), $$ = (q) => svgEl.querySelectorAll(q);
-    let started = false, open = false, idleOn = true, press = null, buzz = 0;
+    let started = false, buzz = 0;
 
     function run() {
       if (started) return; started = true;
@@ -110,11 +106,11 @@
       const thA = draw0($$('#b1 .th:not(.loop):not(.tail)')), thB = draw0($$('#b2 .th:not(.loop):not(.tail)'));
       const loopsA = draw0($$('#b1 .loop')), loopsB = draw0($$('#b2 .loop'));
       const tailsA = draw0($$('#b1 .tail')), tailsB = draw0($$('#b2 .tail'));
-      const lnk = draw0($('.link')), ring = draw0($('.bday__ring'));
+      const lnk = draw0($('.link'));
       utils.set($$('.knot'), { scale: 0, transformOrigin: '50% 50%', transformBox: 'fill-box' });
-      const cap = split(s.querySelector('.bday__cap'), 'про вторую ты знаешь');
+      const cap = split(s.querySelector('.bday__cap'), 'твои подарочки');
       utils.set(cap, { opacity: 0, y: 8 });
-      const hint = s.querySelector('.bday__hint'); utils.set(hint, { opacity: 0 });
+      const line = s.querySelector('.bday__line');
       const tl = keep(createTimeline({ defaults: { ease: 'inOutQuad' } }));
       tl.add(inks, { draw: ['0 0', '0 1'], duration: D(900), delay: stagger(60) })
         .add(faces, { fillOpacity: [0, 1], duration: D(500) }, '-=400')
@@ -127,56 +123,28 @@
         .add(loopsB, { draw: ['0 0', '0 1'], duration: D(480), ease: 'outCubic', delay: stagger(150) })
         .add($('#b2 .knot'), { scale: [0, 1], duration: D(340), ease: 'outBack(3)' }, '-=220')
         .add(tailsB, { draw: ['0 0', '0 1'], duration: D(260), delay: stagger(70) }, '<')
-        .add($('#b2'), { rotate: [0, -2, 1.5, 0], duration: D(600), ease: 'inOutSine', transformOrigin: '50% 100%', transformBox: 'fill-box' }, '-=200')
-        .add(cap, { opacity: [0, 1], y: [8, 0], duration: D(420), delay: stagger(28), ease: 'outQuad' }, '-=300')
-        .add(hint, { opacity: [0, 0.7], duration: D(500) });
-      // вторая коробочка сама вздрагивает раз в пару секунд
-      tl.then(() => { if (K.REDUCE) return; timers.push(setInterval(() => { if (idleOn) shake($('#b2'), 1); }, 2600)); });
-
-      // долгое нажатие ~0,8 с: дрожь сильнее, бант развязывается, крышка открывается
-      const hit = $('.bday__hit'), line = s.querySelector('.bday__line');
-      const stopBuzz = () => { clearInterval(buzz); keep(animate($('#b2'), { rotate: 0, x: 0, duration: D(300), ease: 'outElastic(1,.5)' })); };
-      const start = (e) => {
-        if (open) return; e.preventDefault();
-        if (press) press.pause();
-        keep(animate($('#b2'), { scale: 0.97, duration: D(200), ease: 'outQuad', transformOrigin: '50% 100%', transformBox: 'fill-box' }));
-        idleOn = false; const t0 = performance.now(); K.haptic();
-        clearInterval(buzz);
-        // дрожь работает и без тактильного тика: её делает сама коробочка
-        buzz = setInterval(() => { const k = Math.min(1, (performance.now() - t0) / 800); K.haptic();
-          utils.set($('#b2'), { rotate: (Math.random() - 0.5) * (2 + 6 * k), x: (Math.random() - 0.5) * (1 + 4 * k) }); }, 70);
-        timers.push(buzz);
-        press = keep(animate(ring, { draw: '0 1', duration: 800, ease: 'linear', onComplete: untie }));
-      };
-      const cancel = () => {
-        if (open || !press) return; press.pause(); stopBuzz(); idleOn = true;
-        keep(animate(ring, { draw: '0 0', duration: D(300), ease: 'outQuad' }));
-        keep(animate($('#b2'), { scale: 1, duration: D(300), ease: 'outBack(2)' }));
-        press = null;
-      };
-      function untie() {
-        open = true; press = null; stopBuzz(); K.haptic();
+        .add(cap, { opacity: [0, 1], y: [8, 0], duration: D(420), delay: stagger(28), ease: 'outQuad' }, '-=100');
+      // 07.12: без нажатий и надписей-намёков. Большая коробочка пульсирует, маленькая вибрирует.
+      tl.then(() => {
+        sh.showNext();
         const chars = split(line, 'а девочки тоже этим занимаются?');
         utils.set(chars, { opacity: 0, y: 10 });
-        const t = keep(createTimeline({ defaults: { ease: 'inOutQuad' } }));
-        t.add(ring, { draw: ['0 1', '1 1'], duration: D(420) })
-          .add($('#b2'), { scale: 1, duration: D(300), ease: 'outBack(2)' }, '<')
-          .add($('#b2 .knot'), { scale: 0, duration: D(200) }, '<')
-          .add(loopsB, { draw: ['0 1', '1 1'], duration: D(520), delay: stagger(90) }, '<')
-          .add($$('#b2 .tail'), { y: 30, opacity: 0, duration: D(520), ease: 'inQuad' }, '<+=100')
-          .add(thB, { draw: ['0 1', '1 1'], duration: D(420), delay: stagger(120) }, '-=200')
-          .add($('#b2 .lid'), { y: -30, x: 8, rotate: -9, duration: D(700), ease: 'outBack(1.6)' }, '-=150')
-          .add(hint, { opacity: 0, duration: D(250) }, '<')
-          .add(chars, { opacity: [0, 1], y: [10, 0], duration: D(380), delay: stagger(40), ease: 'outQuad' }, '-=300');
-        t.then(() => sh.showNext());
-      }
-      hit.addEventListener('pointerdown', start);
-      ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => hit.addEventListener(ev, cancel));
-      hit.addEventListener('contextmenu', (e) => e.preventDefault());
+        keep(animate(chars, { opacity: [0, 1], y: [10, 0], duration: D(380), delay: stagger(40, { start: D(1400) }), ease: 'outQuad' }));
+        if (K.REDUCE) return;
+        // пульс: два удара и пауза, как сердце
+        keep(animate($('#b1'), { scale: [1, 1.055, 1, 1.035, 1], duration: 1300, ease: 'inOutSine', loop: true, loopDelay: 500, transformOrigin: '50% 100%', transformBox: 'fill-box' }));
+        // вибрация: частая мелкая дрожь сериями
+        const buzzOn = () => { let n = 0; clearInterval(buzz); buzz = setInterval(() => {
+          if (++n > 14) { clearInterval(buzz); utils.set($('#b2'), { rotate: 0, x: 0 }); return; }
+          utils.set($('#b2'), { rotate: (Math.random() - 0.5) * 3.2, x: (Math.random() - 0.5) * 2.4 }); }, 45); };
+        buzzOn(); timers.push(setInterval(buzzOn, 1500));
+      });
+      // тап по коробочке: телефон в руке тоже дрогнет
+      ['#b1', '#b2'].forEach((q) => $(q).addEventListener('pointerdown', () => K.haptic()));
     }
     return {
       theme: 'night',
-      enter() { sh.root.classList.remove('on-photo'); sh.root.classList.add('is-night'); sh.snow.set(0, false); run(); K.later(() => sh.showNext(), 9000); },
+      enter() { sh.root.classList.remove('on-photo'); sh.root.classList.add('is-night'); sh.snow.set(0, false); run(); },
       leave() { live.forEach((a) => a.pause && a.pause()); timers.forEach(clearInterval); clearInterval(buzz); },
     };
   }

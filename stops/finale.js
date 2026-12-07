@@ -253,19 +253,23 @@
     const st = ui.stitches, N = st.length;
     animate([ui.h, ui.sub, ui.foot], { opacity: 0, duration: REDUCE ? 0 : 400, ease: 'inQuad' });
     animate(ui.ring, { opacity: 0, duration: 200 });
-    const prog = { i: 0 }; let shown = 0;
+    const prog = { i: 0 }; let shown = 0, needleAng = null;
     const tl = createTimeline({ defaults: { ease: 'inOutSine' } });
     tl.add(ui.tail, { opacity: 0, duration: REDUCE ? 0 : 500 }, 0)
       .add(ui.knot, { scale: 1, duration: REDUCE ? 0 : 300 }, 0)
       .add(prog, {
-        i: N, duration: REDUCE ? 0 : 4600, ease: 'inOutQuad',
+        i: N, duration: REDUCE ? 0 : 6200, ease: 'inOutSine',
         onUpdate: () => {
           const k = Math.min(N, Math.floor(prog.i));
           for (; shown < k; shown++) st[shown].g.setAttribute('opacity', 1);
-          const l = st[Math.min(N - 1, Math.max(0, k - 1))];
-          // игла ныряет в конец стежка и смотрит вдоль него
-          const ang = Math.atan2(l.y2 - l.y1, l.x2 - l.x1) * 180 / Math.PI + 90;
-          ui.placeNeedle(l.x2, l.y2, ang + (k % 2 ? 8 : -8));
+          // 07.12: игла плавно ведёт по текущему стежку, без рывков от стежка к стежку; угол сглажен
+          const l = st[Math.min(N - 1, k)], f = k >= N ? 1 : prog.i - k;
+          const x = l.x1 + (l.x2 - l.x1) * f, y = l.y1 + (l.y2 - l.y1) * f;
+          const target = Math.atan2(l.y2 - l.y1, l.x2 - l.x1) * 180 / Math.PI + 90;
+          if (needleAng === null) needleAng = target;
+          let dA = ((target - needleAng + 540) % 360) - 180;
+          needleAng += dA * 0.12;
+          ui.placeNeedle(x, y, needleAng);
         },
       }, REDUCE ? 0 : 250)
       .add(ui.baste, { opacity: 0, duration: REDUCE ? 0 : 2400 }, REDUCE ? 0 : 900)

@@ -65,7 +65,7 @@
       <div class="fogwalk">
         <div class="fogwalk__count"><span class="fw-n">0</span><span class="fw-l">дней тишины</span></div>
         <div class="fogwalk__date"></div>
-        <div class="bouquet"><img class="bq-photo" src="media/aug/flowers.jpg" alt="Букет: белые хризантемы и персиковые гвоздики"><img class="bq-note" src="media/aug/note.jpg" alt="Записка: Любимой Лизе. В выходной день нужно любоваться цветочками, а не машинку крутить"><p class="bq-cap">7 августа. Даже когда мы не разговаривали</p></div>
+        <div class="bouquet"><img class="bq-photo" src="media/aug/flowers.jpg" alt="Букет: белые хризантемы и персиковые гвоздики"><img class="bq-note" src="media/aug/note.jpg" alt="Записка: Любимой Лизе. В выходной день нужно любоваться цветочками, а не машинку крутить"><p class="bq-cap">7 августа. Мы не разговаривали, а&nbsp;я&nbsp;всё равно хотел сделать тебе приятно.<small>Долго думал и&nbsp;через других людей узнавал, какие цветы ты любишь.</small></p></div>
       </div>
       <div class="scene__pad fc-sep"><div class="quote"><p class="datesep" style="margin-top:0">30 сентября, 01:00</p><div class="thread"></div></div></div>
       <div class="hint fc-hint">Протри туман пальцем</div>`;
@@ -90,6 +90,8 @@
     sep.forEach((m) => { sepThread.appendChild(m.el); m.el.style.opacity = 1; });
     sep[0].el.classList.add('fc-hello');
     disc.forEach((m) => { sepThread.appendChild(m.el); });
+    const cd = K.coda('Восемьдесят дней тишины. А потом одно «привет» — и оказалось, что нить никуда не делась.');
+    $('.fc-sep .quote').appendChild(cd);
     utils.set(julSeq, { opacity: 0 }); utils.set([after, walk, sepPad, hint, bq, night], { opacity: 0 });
     utils.set(disc.map((m) => m.el), { opacity: 0 });
 
@@ -126,12 +128,12 @@
       animate(o, { d: to, duration: K.REDUCE ? 0 : 400 + (to - day) * 160, ease: 'inOutSine', onUpdate: () => alive && setDay(Math.round(o.d)), onComplete: () => alive && arrived(to) });
     }
     function arrived(to) {
-      if (to === 26) {   // 7 августа: туман редеет, букет стоит около 6 секунд
+      if (to === 26) {   // 7 августа: туман редеет, букет с подписью стоит около 10 секунд
         fog.to(0.25, 1400);
         animate(hud, { opacity: 0, duration: 600 });
         animate(bq, { opacity: [0, 1], scale: [0.96, 1], duration: K.REDUCE ? 0 : 1400, ease: 'outCubic' });
-        later(() => { fog.to(1, 2600); animate(bq, { opacity: 0, duration: K.REDUCE ? 0 : 2600, ease: 'inQuad' }); }, 7400);
-        later(() => { animate(hud, { opacity: 1, duration: 1200 }); step(); }, 10000);
+        later(() => { fog.to(1, 2600); animate(bq, { opacity: 0, duration: K.REDUCE ? 0 : 2600, ease: "inQuad" }); }, 11000);
+        later(() => { animate(hud, { opacity: 1, duration: 1200 }); step(); }, 13600);
         return;
       }
       if (to === 80) { later(september, 900); return; }
@@ -220,6 +222,7 @@
       later(() => {
         K.reveal(disc.map((m) => m.el), 0, 900);
         disc.forEach((m, i) => later(() => { const r = m.el.getBoundingClientRect(), pr = sepPad.getBoundingClientRect(), over = r.bottom + 14 - pr.bottom; if (over > 0) K.glide(sepPad, sepPad.scrollTop + over); }, i * 900 + 80));
+        K.codaIn(cd, sepPad, disc.length * 900 + 1200);
         sh.showNext('К октябрю');
       }, 1600);
     }

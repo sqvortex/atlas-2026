@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0F1724">
+<title>Путь друг к другу</title>
+<!-- Компьютер (07.12): сайт сделан под телефон, поэтому на широком экране он открывается в рамке телефона по центру.
+     Внутри рамки — та же страница index.html, со всеми жестами и звуком. На телефоне эта страница не используется. -->
+<style>
+  html, body { margin: 0; height: 100%; background: #0F1724; overflow: hidden; }
+  body { display: grid; place-items: center; }
+  body::before { content: ""; position: fixed; inset: 0; pointer-events: none; opacity: .5;
+    background: radial-gradient(60% 50% at 50% 45%, rgba(176, 33, 58, .10), transparent 70%); }
+  .frame { position: relative; width: min(430px, calc((100vh - 48px) * 430 / 900)); height: min(900px, calc(100vh - 48px));
+    border-radius: 34px; overflow: hidden; background: #EEF2F1;
+    box-shadow: 0 0 0 1px rgba(238, 242, 241, .12), 0 0 0 10px #161F2D, 0 0 0 11px rgba(238, 242, 241, .08), 0 40px 90px -30px rgba(0, 0, 0, .9); }
+  iframe { display: block; width: 100%; height: 100%; border: 0; }
+</style>
+</head>
+<body>
+<div class="frame"><iframe id="f" title="Путь друг к другу" allow="autoplay; fullscreen; vibrate"></iframe></div>
+<script>
+  var q = location.search ? location.search + '&inframe=1' : '?inframe=1';
+  document.getElementById('f').src = 'index.html' + q + location.hash;
+  document.getElementById('f').focus();
+</script>
+</body>
+</html>
