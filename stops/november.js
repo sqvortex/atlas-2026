@@ -80,7 +80,7 @@
   }
 
   function morning(el, sh) {
-    const R = 112, C = R + 30, S = C * 2;
+    const R = 60, C = R + 30, S = C * 2;   // 07.12: кружок меньше, сидит в правом нижнем углу экрана звонка
     const st = Array.from({ length: 40 }, (_, i) => {
       const n = 40, a1 = (i / n) * Math.PI * 2 - Math.PI / 2, a2 = a1 + (Math.PI * 2 / n) * 0.55, r = R + 14;
       const p = (a) => `${(C + r * Math.cos(a)).toFixed(1)} ${(C + r * Math.sin(a)).toFixed(1)}`;
@@ -89,20 +89,20 @@
     el.innerHTML = `<div class="scene__pad"><div class="page nov3">
       <p class="page__cap nov3__lead">А на следующую ночь — ещё дольше.</p>
       <p class="page__date">17 ноября 2026</p>
-      <figure class="nov3__shot"><img src="media/nov/call482.png" alt="Входящий звонок, 482 минуты 34 секунды"><svg class="nov3__x" viewBox="0 0 300 60" preserveAspectRatio="none" aria-hidden="true"><path d="M6 2l12 12M18 2L6 14M282 2l12 12M294 2l-12 12"/></svg></figure>
-      <p class="page__cap">Звонок длиной 8 часов 2 минуты</p>
+      <figure class="nov3__shot nov3__call"><img src="media/nov/call-full.png" alt="Звонок с Лизой, 8:02:34"><svg class="nov3__x" viewBox="0 0 300 60" preserveAspectRatio="none" aria-hidden="true"><path d="M6 2l12 12M18 2L6 14M282 2l12 12M294 2l-12 12"/></svg>
       <div class="hoop" style="width:${S}px;height:${S}px">
-        <video class="hoop__v" src="media/nov/dog.mp4" playsinline preload="metadata"></video>
+        <video class="hoop__v" src="media/nov/dog.mp4" playsinline preload="metadata" style="width:${2 * R}px;height:${2 * R}px"></video>
         <svg class="hoop__svg" viewBox="0 0 ${S} ${S}" aria-hidden="true">
           <circle class="hoop__band" cx="${C}" cy="${C}" r="${R + 14}"/>
           <circle class="hoop__rim" cx="${C}" cy="${C}" r="${R + 22}"/>
           <circle class="hoop__rim" cx="${C}" cy="${C}" r="${R + 6}"/>
           ${st}
           <circle class="hoop__pr" cx="${C}" cy="${C}" r="${R - 5}" transform="rotate(-90 ${C} ${C})"/>
-          <g transform="translate(${C} ${C})"><g class="hoop__btn"><circle r="28"/><path d="M-7 -11L12 0L-7 11Z"/></g></g>
+          <g transform="translate(${C} ${C})"><g class="hoop__btn"><circle r="20"/><path d="M-5 -8L9 0L-5 8Z"/></g></g>
         </svg>
         <button class="hoop__hit" type="button" aria-label="Включить видео со звуком"></button>
-      </div>
+      </div></figure>
+      <p class="page__cap nov3__len">Звонок длиной 8 часов 2 минуты</p>
       <p class="page__cap nov3__time">тап — видео со звуком</p>
       <div class="slips nov3__v"></div>
       <div class="page__sec nov3__m"><p class="page__date">18 ноября, утро</p><div class="slips"></div></div>
@@ -127,7 +127,7 @@
       if (v.paused) { v.muted = false; v.play().catch(() => {}); } else v.pause();
     });
     voice.voice.audio.addEventListener('play', () => { if (!v.paused) v.pause(); });
-    const shot = el.querySelector('.nov3__shot'), date = el.querySelector('.page__date'), cap = el.querySelectorAll('.page__cap')[0];
+    const shot = el.querySelector('.nov3__shot'), date = el.querySelector('.page__date'), cap = el.querySelector('.nov3__len');
     const hoop = el.querySelector('.hoop'), rest = [tEl, el.querySelector('.nov3__v'), el.querySelector('.nov3__m')], lead = el.querySelector('.nov3__lead');
     const sts = el.querySelectorAll('.hoop__st');
     utils.set([lead, date, shot, cap, hoop, ...rest], { opacity: 0 }); utils.set(sts, { opacity: 0 });
@@ -135,8 +135,9 @@
       theme: 'night',
       enter() {
         sh.root.classList.remove('on-photo'); sh.root.classList.add('is-night'); sh.snow.set(0.1, false);
-        K.reveal([lead, date, shot, cap], 150, 250);
-        animate(hoop, { opacity: [0, 1], scale: [0.94, 1], duration: D(800), delay: D(800), ease: 'outCubic' });
+        K.reveal([lead, date, shot], 150, 250);
+        animate(hoop, { opacity: [0, 1], scale: [0.6, 1], duration: D(800), delay: D(1400), ease: 'outBack(1.4)' });
+        K.reveal([cap], 2000, 0);
         // край прошивается: стежки ложатся по кругу
         animate(sts, { opacity: [0, 1], duration: D(140), delay: stagger(D(30), { start: D(1300) }) });
         K.reveal(rest, 2200, 700);
